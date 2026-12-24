@@ -26,7 +26,6 @@ export function PluginPanelFillButton({
           type="button"
           className="sidebar-toggle"
           aria-label={label}
-          aria-pressed={fills}
           onClick={() => usePluginPanelFillStore.getState().setFilled(tabKey, !fills)}
         >
           <Icon className="size-3.5" />

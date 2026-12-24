@@ -16,6 +16,19 @@ type PluginPanelFill = {
   buttonBeside: (closeButton: ReactNode) => ReactNode
 }
 
+/** The width in px of the activity strip at the window's side: `w-10` in the sidebar. */
+const SIDE_ACTIVITY_STRIP_WIDTH = 40
+/** Above the workspace and its splits, below Orca's menus and dialogs. */
+const FILLED_PANEL_LAYER = 30
+
+/** Keys must not reach a terminal the person can no longer see. */
+function leaveCoveredWorkspace(): void {
+  const focused = document.activeElement
+  if (focused instanceof HTMLElement && focused.closest('[data-app-page-column]')) {
+    focused.blur()
+  }
+}
+
 /**
  * Lets the shown plugin panel cover the workspace.
  * It covers rather than squeezes: a terminal behind it keeps its columns.
@@ -80,10 +93,20 @@ export function usePluginPanelFill(
 
   const fills = filled && captureWidth === null && windowWidth !== null
   useEffect(() => {
-    const focused = document.activeElement
-    // Keys must not reach a terminal the person can no longer see.
-    if (fills && focused instanceof HTMLElement && focused.closest('[data-app-page-column]')) {
-      focused.blur()
+    if (!fills) {
+      return
+    }
+    leaveCoveredWorkspace()
+    // Tab, or Orca giving the focus back, can reach the covered terminal later. The next frame
+    // lets a panel that steps aside for that terminal do so first.
+    const frames = new Set<number>()
+    const onFocus = (): void => {
+      frames.add(requestAnimationFrame(leaveCoveredWorkspace))
+    }
+    document.addEventListener('focusin', onFocus)
+    return () => {
+      document.removeEventListener('focusin', onFocus)
+      frames.forEach(cancelAnimationFrame)
     }
   }, [fills])
   const card: CSSProperties | null = fills
@@ -91,9 +114,8 @@ export function usePluginPanelFill(
         position: 'absolute',
         top: 'var(--app-header-height)',
         bottom: 0,
-        // A side activity strip is 40px wide and stays in sight.
-        right: activityBarPosition === 'side' ? 40 : 0,
-        zIndex: 30,
+        right: activityBarPosition === 'side' ? SIDE_ACTIVITY_STRIP_WIDTH : 0,
+        zIndex: FILLED_PANEL_LAYER,
         width: windowWidth - occupiedWidth
       }
     : null

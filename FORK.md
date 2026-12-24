@@ -32,6 +32,6 @@ A plugin panel can cover the workspace: a button in the right sidebar's header, 
 | `src/renderer/src/components/right-sidebar/layout/right-sidebar-panel-card.tsx` | the `fill` prop: argument, type, style                                            |
 
 Own files: `plugin-panels/PluginPanelFillButton.tsx` and `plugin-panels/use-plugin-panel-fill.tsx` beside
-`RightSidebar.tsx`, and `src/renderer/src/store/plugins/navigation/plugin-panel-fill.ts`.
+`RightSidebar.tsx`, and `src/renderer/src/store/plugins/navigation/plugin-panel-fill.ts` with its test.
 
-To drop it: remove the marked blocks, put back the `was:` lines, delete the three files.
+To drop it: remove the marked blocks, put back the `was:` lines, delete the own files.
