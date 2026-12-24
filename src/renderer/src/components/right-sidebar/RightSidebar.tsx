@@ -37,6 +37,9 @@ import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { RightSidebarPanelContent } from './right-sidebar-panel-content'
 import { useCancelVaultSearchFocusOnPress } from './ai-vault/use-cancel-vault-search-focus-on-press'
 import { RetainedPluginPanels } from './plugin-panels/RetainedPluginPanels'
+// FORK(plugin-panel-fill) begin: a plugin panel can cover the workspace (FORK.md)
+import { usePluginPanelFill } from './plugin-panels/use-plugin-panel-fill'
+// FORK(plugin-panel-fill) end
 import { shownPluginPanelTab } from './plugin-panels/plugin-panel-retention'
 import { useMeasuredWidth } from './layout/right-sidebar-measured-width'
 import { RightSidebarGutterResizeProvider } from './layout/right-sidebar-gutter-resize'
@@ -201,6 +204,9 @@ function RightSidebarInner(): React.JSX.Element {
   // takes the panel space instead, so the plugin panel is hidden (and kept if it opted in).
   const showsPanels = rightSidebarOpen && !creatingWorktree && !pendingBot
   const shownPluginPanel = shownPluginPanelTab(showsPanels, effectiveTab)
+  // FORK(plugin-panel-fill) begin: how the shown plugin panel covers the workspace
+  const panelFill = usePluginPanelFill(shownPluginPanel, activityBarPosition)
+  // FORK(plugin-panel-fill) end
   const panelContent = rightSidebarOpen ? (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden scrollbar-sleek-parent">
       {pendingBot ? (
@@ -253,7 +259,10 @@ function RightSidebarInner(): React.JSX.Element {
     />
   ))
 
-  const closeButton = rightSidebarOpen ? (
+  // FORK(plugin-panel-fill) begin: renamed, so the fill button can stand beside it below
+  // was: const closeButton = rightSidebarOpen ? (
+  const upstreamCloseButton = rightSidebarOpen ? (
+    // FORK(plugin-panel-fill) end
     <Tooltip>
       <TooltipTrigger asChild>
         <button
@@ -273,6 +282,10 @@ function RightSidebarInner(): React.JSX.Element {
       </TooltipContent>
     </Tooltip>
   ) : null
+
+  // FORK(plugin-panel-fill) begin: the fill button, then the upstream button
+  const closeButton = panelFill.buttonBeside(upstreamCloseButton)
+  // FORK(plugin-panel-fill) end
 
   const topActivityBarProps = {
     hasDesktopWindowChrome,
@@ -348,7 +361,10 @@ function RightSidebarInner(): React.JSX.Element {
             </div>
           )}
 
-          <RightSidebarPanelCard activityBarPosition={activityBarPosition}>
+          {/* FORK(plugin-panel-fill) begin: the card takes the fill's place and width
+              was: <RightSidebarPanelCard activityBarPosition={activityBarPosition}> */}
+          <RightSidebarPanelCard activityBarPosition={activityBarPosition} fill={panelFill.card}>
+            {/* FORK(plugin-panel-fill) end */}
             {activityBarPosition === 'top' && hasDesktopWindowChrome ? (
               <RightSidebarTopActivityBar {...topActivityBarProps} placement="card" />
             ) : null}
@@ -357,7 +373,10 @@ function RightSidebarInner(): React.JSX.Element {
           </RightSidebarPanelCard>
         </div>
 
-        {rightSidebarOpen ? (
+        {/* FORK(plugin-panel-fill) begin: a panel that fills the window has no edge to drag
+            was: {rightSidebarOpen ? ( */}
+        {rightSidebarOpen && panelFill.card === null ? (
+          // FORK(plugin-panel-fill) end
           <RightSidebarResizeHandle
             handleRef={resizeHandleRef}
             isResizing={isResizing}

@@ -6,9 +6,15 @@ import type { ActivityBarPosition } from '../../../../../shared/ui-chrome/ui-chr
  *  The open sidebar's 1px left seam comes from main.css; a side activity strip gets a 1px seam here. */
 export function RightSidebarPanelCard({
   activityBarPosition,
+  // FORK(plugin-panel-fill) begin
+  fill,
+  // FORK(plugin-panel-fill) end
   children
 }: {
   activityBarPosition: ActivityBarPosition
+  // FORK(plugin-panel-fill) begin: set while a plugin panel covers the workspace (FORK.md)
+  fill?: React.CSSProperties | null
+  // FORK(plugin-panel-fill) end
   children: ReactNode
 }): React.JSX.Element {
   return (
@@ -20,6 +26,9 @@ export function RightSidebarPanelCard({
         'flex min-h-0 flex-1 flex-col overflow-hidden bg-sidebar',
         activityBarPosition === 'side' && 'border-r border-sidebar-border'
       )}
+      // FORK(plugin-panel-fill) begin
+      style={fill ?? undefined}
+      // FORK(plugin-panel-fill) end
     >
       {children}
     </div>
