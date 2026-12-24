@@ -16,7 +16,10 @@ import {
 import { writeAutomationRunUsage } from './run-history/run-usage-collection'
 import type * as Launch from './launch/automation-launch'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
-import { createCoalescingKeyedRunner } from '../../shared/concurrency/coalescing-keyed-runner'
+// FORK(desk-hooks) begin: paused automations
+// was: import { createCoalescingKeyedRunner } from '../../shared/concurrency/coalescing-keyed-runner'
+import { createPausableDuePasses } from './automation-pausable-due-passes'
+// FORK(desk-hooks) end
 import { clearAutomationDispatchTokens } from './ownership/dispatch-tokens'
 import { AutomationRunCompletionWatcher } from './observation/run-completion-watcher'
 import {
@@ -42,7 +45,9 @@ import {
   type AutomationTriggerRunContext,
   type EventRunOptions
 } from './automation-trigger-runs'
-import { runDueAutomations } from './automation-due-runs'
+// FORK(desk-hooks) begin: the due passes run these
+// was: import { runDueAutomations } from './automation-due-runs'
+// FORK(desk-hooks) end
 import type { AutomationServiceOptions } from './automation-service-options'
 
 const DEFAULT_TICK_MS = 60 * 1000
@@ -52,7 +57,10 @@ export class AutomationService {
   private readonly store: Store
   private readonly tickMs: number
   private timer: ReturnType<typeof setInterval> | null = null
-  private readonly duePasses = createCoalescingKeyedRunner<void>()
+  // FORK(desk-hooks) begin: paused automations
+  // was: private readonly duePasses = createCoalescingKeyedRunner<void>()
+  private readonly duePasses = createPausableDuePasses()
+  // FORK(desk-hooks) end
   private stopped = false
   private dispatchGeneration = 0
   private readonly allowRemoteHostScheduling: boolean
@@ -259,7 +267,10 @@ export class AutomationService {
       const catchUp = this.restartCatchUp
       this.restartCatchUp = null
       await settleRestartCatchUp(catchUp, pass)
-      await runDueAutomations(pass)
+      // FORK(desk-hooks) begin: paused automations
+      // was: await runDueAutomations(pass)
+      await this.duePasses.runDue(pass)
+      // FORK(desk-hooks) end
     }).catch((error: unknown) => console.error('[automations] scheduler pass failed', error))
   }
 

@@ -35,6 +35,10 @@ import {
 } from '../ownership/orcad-fenced-automation'
 import { AutomationDispatchCancelledError } from './automation-dispatch-cancelled-error'
 
+// FORK(desk-hooks) begin: paused automations
+import { automationsPausedBy } from '../automation-pause'
+// FORK(desk-hooks) end
+
 export { AutomationDispatchCancelledError }
 
 type RunTarget = Extract<AutomationRunTargetResult, { ok: true }>
@@ -133,6 +137,17 @@ export async function requestAutomationDispatch(
   if (run.status !== 'pending') {
     return returnDurable(run)
   }
+  // FORK(desk-hooks) begin: a scheduled, caught-up or retried run does not start while paused
+  const pausedBy = automationsPausedBy(ctx.store)
+  if (run.trigger !== 'manual' && pausedBy) {
+    return ctx.runs.updateRun({
+      runId: run.id,
+      status: 'skipped_unavailable',
+      workspaceId: automation.workspaceId,
+      error: `Paused by ${pausedBy}.`
+    })
+  }
+  // FORK(desk-hooks) end
   let target = resolveCurrentTarget()
   const refusal = describeScheduledRefusal({
     target,

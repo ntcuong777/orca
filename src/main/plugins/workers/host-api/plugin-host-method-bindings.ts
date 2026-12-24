@@ -30,6 +30,12 @@ import { PLUGIN_TERMINAL_ACTION_HANDLERS } from './plugin-host-terminal-method-b
 import { PLUGIN_WORKSPACE_CREATE_HANDLERS } from './plugin-host-workspace-create-bindings'
 import { PLUGIN_AUTOMATION_HANDLERS } from './plugin-host-automation-bindings'
 import { PLUGIN_AGENT_HISTORY_HANDLERS } from './plugin-host-agent-history-bindings'
+// FORK(desk-hooks) begin: pause settings for plugins
+import type { AutomationPauseSettingsStore } from '../../../automations/automation-pause'
+// FORK(desk-hooks) end
+// FORK(desk-hooks) begin: chat.reveal, chat.send and context.readLookingAt
+import { PLUGIN_LOOKING_AT_HANDLERS } from './plugin-host-looking-at-bindings'
+// FORK(desk-hooks) end
 import { PLUGIN_PROJECT_VISIBILITY_HANDLERS } from './plugin-host-project-visibility-binding'
 import {
   pluginHostRpc as rpc,
@@ -118,6 +124,10 @@ export type PluginHostServices = {
   statusBar?: PluginStatusBarServices | null
   /** The runtime methods the `orca` CLI calls, for workspace actions; absent without a runtime. */
   runtimeRpc?: PluginRuntimeRpc | null
+  // FORK(desk-hooks) begin: pause settings for plugins
+  /** The settings the pause methods read and write; absent where no runtime is bound. */
+  pauseSettings?: (() => AutomationPauseSettingsStore) | null
+  // FORK(desk-hooks) end
   /** Orca's window, for actions only it can take; absent in headless serve. */
   renderer?: PluginHostRendererActions | null
   /** Asks the person before the plugin acts; absent where nobody can be asked (headless serve).
@@ -278,6 +288,9 @@ const HANDLERS: Record<PluginHostMethodName, BoundPluginHostMethod> = {
   ...PLUGIN_TERMINAL_ACTION_HANDLERS,
   ...PLUGIN_WORKSPACE_CREATE_HANDLERS,
   ...PLUGIN_AUTOMATION_HANDLERS,
+  // FORK(desk-hooks) begin: chat.reveal, chat.send and context.readLookingAt
+  ...PLUGIN_LOOKING_AT_HANDLERS,
+  // FORK(desk-hooks) end
   ...PLUGIN_AGENT_HISTORY_HANDLERS
 }
 

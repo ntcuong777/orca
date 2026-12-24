@@ -5,6 +5,9 @@ import {
   PLUGIN_SHOT_MAX_ACTS,
   pluginShotActResultSchema
 } from '../../../shared/plugins/view/plugin-shot-acts'
+// FORK(desk-hooks) begin: the answer of `read-looking-at`
+import { pluginWindowLookingAtSchema } from '../../../shared/plugins/workers/plugin-host-api-looking-at'
+// FORK(desk-hooks) end
 
 const rectSchema = lazyZodSchema(() =>
   z.object({
@@ -39,6 +42,9 @@ export const pluginViewReplySchema: z.ZodType<PluginViewReply> = lazyZodSchema((
       requestId: z.string().max(128),
       ok: z.literal(true),
       panel: drawnPanelSchema.optional(),
+      // FORK(desk-hooks) begin: the answer of `read-looking-at`
+      lookingAt: pluginWindowLookingAtSchema.optional(),
+      // FORK(desk-hooks) end
       restored: z.boolean().optional()
     }),
     z.object({

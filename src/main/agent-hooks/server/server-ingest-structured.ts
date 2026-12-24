@@ -23,6 +23,9 @@ import {
 import { structuredStatusLegacyEvent } from './server-structured-status-row'
 import { childWorkBackgroundCommands } from '../../../shared/agent-status/lifecycle/agent-background-wait'
 import { AgentHookServerIngestTerminal } from './server-ingest-terminal'
+// FORK(desk-hooks) begin: import for the plugin chat facts
+import { structuredPluginChatFacts } from '../../../shared/plugins/events/plugin-chat-facts'
+// FORK(desk-hooks) end
 
 export abstract class AgentHookServerIngestStructured extends AgentHookServerIngestTerminal {
   withSavedStructuredStatusGroup(
@@ -182,7 +185,10 @@ export abstract class AgentHookServerIngestStructured extends AgentHookServerIng
     const after = structuredStatusLegacyEvent(committed)
     this.commitStatusRowMutation(priorStatus && structuredStatusLegacyEvent(priorStatus), after)
     notify()
-    this.emitEnrichedStatus(after)
+    // FORK(desk-hooks) begin: the event carries the chat's ids and usage limit for plugins
+    // was: this.emitEnrichedStatus(after)
+    this.emitEnrichedStatus({ ...after, ...structuredPluginChatFacts(summary) })
+    // FORK(desk-hooks) end
   }
 
   /** Only the owning feed can forget a structured row; pane cleanup cannot. */

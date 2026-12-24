@@ -1,6 +1,9 @@
 import { PLUGIN_HOOK_SPECS } from '../../../../shared/plugins/events/plugin-hook-payloads'
 import { physicalWorkspaceOf } from '../../../../shared/workspace/identity/person-workspace-key'
-import { isRestoreSpawnIntent } from '../../../../shared/terminal/pty/admission/spawn-admission-contract'
+// FORK(desk-hooks) begin: restores are asked about too
+// was: import { isRestoreSpawnIntent } from '../../../../shared/terminal/pty/admission/spawn-admission-contract'
+import { agentLaunchHookKind, type AgentLaunchHookStart } from './spawn-agent-launch-hook-facts'
+// FORK(desk-hooks) end
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { workspaceKindForWorktreeId } from '../../../../shared/agent-launch/contracts/workspace-launch-kind'
 import { pluginHookWanted, runPluginHook } from '../../../plugins/hooks/plugin-hook-dispatch'
@@ -23,7 +26,9 @@ type AgentSpawnArgs = {
   spawnIntent?: unknown
   resumeOrigin?: unknown
   resumeProviderSession?: unknown
-}
+  // FORK(desk-hooks) begin: restores are asked about too
+} & AgentLaunchHookStart
+// FORK(desk-hooks) end
 
 /**
  * `agent.launch.before` at the one place every agent terminal starts (window, runtime, CLI,
@@ -35,16 +40,22 @@ export async function applyAgentLaunchPluginHook<Args extends AgentSpawnArgs>(
   runtime: { ensureStructuredAgentSessionHost(): Promise<void> } | undefined
 ): Promise<Args> {
   const { launchAgent, command } = args
-  if (
-    !launchAgent ||
-    !command ||
-    isRestoreSpawnIntent(args.spawnIntent) ||
-    args.resumeOrigin !== undefined ||
-    args.resumeProviderSession !== undefined ||
-    !pluginHookWanted('agent.launch.before')
-  ) {
+  // FORK(desk-hooks) begin: restores are asked about too, marked with `kind`
+  // was: the same `if` also returned on isRestoreSpawnIntent(args.spawnIntent),
+  //   args.resumeOrigin !== undefined and args.resumeProviderSession !== undefined
+  if (!launchAgent || !command || !pluginHookWanted('agent.launch.before')) {
     return args
   }
+  const startKind = await agentLaunchHookKind(args)
+  if (!startKind) {
+    return args
+  }
+  const isKnownWsl =
+    process.platform === 'win32' &&
+    (Boolean(args.worktreeId && getWslContextFromWorktreeId(args.worktreeId)) ||
+      isWslShellName(args.shellOverride) ||
+      Boolean(args.cwd && isWslUncPath(args.cwd)))
+  // FORK(desk-hooks) end
   // A teammate's own workspace is the kind of the Home it runs in; the hook runner names it so.
   const kind = args.worktreeId
     ? workspaceKindForWorktreeId(physicalWorkspaceOf(args.worktreeId))
@@ -57,17 +68,23 @@ export async function applyAgentLaunchPluginHook<Args extends AgentSpawnArgs>(
       workspaceId: kind && kind !== 'floating' ? (args.worktreeId ?? null) : null,
       workspaceKind: kind === 'folder' ? 'folder' : kind === 'git-worktree' ? 'worktree' : null,
       ...(args.preAllocatedHandle ? { terminalId: args.preAllocatedHandle } : {}),
+      // FORK(desk-hooks) begin: how and where the agent starts
+      kind: startKind,
+      ...(args.connectionId
+        ? { host: 'ssh' as const }
+        : isKnownWsl
+          ? { host: 'wsl' as const }
+          : {}),
+      // FORK(desk-hooks) end
       command,
       env: {}
     }
   )
   if (decided.command !== command) {
     // The caller checked its own command; a plugin's must not resume a chat-owned session either.
-    const isKnownWsl =
-      process.platform === 'win32' &&
-      (Boolean(args.worktreeId && getWslContextFromWorktreeId(args.worktreeId)) ||
-        isWslShellName(args.shellOverride) ||
-        Boolean(args.cwd && isWslUncPath(args.cwd)))
+    // FORK(desk-hooks) begin: `isKnownWsl` is computed above, for the payload too
+    // was: const isKnownWsl = process.platform === 'win32' && (...)
+    // FORK(desk-hooks) end
     const fallbackCwd = args.worktreeId
       ? splitWorktreeIdForFilesystem(physicalWorkspaceOf(args.worktreeId))?.worktreePath
       : undefined

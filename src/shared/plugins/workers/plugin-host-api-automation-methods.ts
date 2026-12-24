@@ -11,6 +11,9 @@ import {
   pluginWorkspaceIdSchema
 } from './plugin-host-api-workspace-methods'
 import { spec, WORKER_ONLY } from './plugin-host-method-spec'
+// FORK(desk-hooks) begin: launch guard methods
+import { PLUGIN_LAUNCH_GUARD_API } from './plugin-host-api-launch-guard-methods'
+// FORK(desk-hooks) end
 
 /** Host API 1.8: the person's automations on this Orca, as `orca automations` reads and writes
  *  them. Plugin-created ones record the plugin, which Orca's Automations page shows. */
@@ -157,6 +160,9 @@ const CONFIRMS =
   'Orca first asks the person about an automation this plugin did not create (or created before it was removed or disabled); if they decline or cannot be asked, or it changes while they are asked, nothing changes and `reason` says why.'
 
 export const PLUGIN_AUTOMATION_API = {
+  // FORK(desk-hooks) begin: launch guard methods
+  ...PLUGIN_LAUNCH_GUARD_API,
+  // FORK(desk-hooks) end
   'automation.list': spec({
     summary:
       "Lists the automations this Orca schedules, at most 200, with each one's prompt cut to 4096 characters.",

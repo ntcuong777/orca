@@ -42,6 +42,9 @@ import {
   pluginEditorOpened,
   runBuiltInAction
 } from './plugin-view-host-actions'
+// FORK(desk-hooks) begin: chat.reveal and context.readLookingAt
+import { readLookingAt, revealChat } from './plugin-view-looking-at'
+// FORK(desk-hooks) end
 
 type Failure = Extract<PluginViewReply, { ok: false }>
 
@@ -244,6 +247,12 @@ export async function handlePluginViewRequest(
         return runBuiltInAction(request)
       case 'open-folder-workspace':
         return openFolderWorkspace(request)
+      // FORK(desk-hooks) begin: chat.reveal and context.readLookingAt
+      case 'reveal-chat':
+        return await revealChat(request)
+      case 'read-looking-at':
+        return readLookingAt(request)
+      // FORK(desk-hooks) end
       case 'end-capture': {
         endPluginShotReplay()
         usePluginViewCaptureStore.getState().end(request.captureId)

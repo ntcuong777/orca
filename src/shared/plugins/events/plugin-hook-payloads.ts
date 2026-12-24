@@ -88,6 +88,14 @@ export const agentLaunchBeforeHookPayloadSchema = lazyZodSchema(() =>
     workspaceKind: workspaceKindSchema.nullable(),
     /** As `terminal.sendText` names it, when Orca has one before the process starts. */
     terminalId: z.string().min(1).max(PLUGIN_TERMINAL_ID_MAX_LENGTH).optional(),
+    // FORK(desk-hooks) begin: how and where the agent starts
+    /** Absent means `launch`. `restore`: a saved or resumed terminal starts its agent again. `chat`:
+     *  a chat's agent program; `command` is its quoted words, and only words put in front of them
+     *  are taken. */
+    kind: z.enum(['launch', 'restore', 'chat']).optional(),
+    /** Set when the program starts on another system than Orca's. */
+    host: z.enum(['ssh', 'wsl']).optional(),
+    // FORK(desk-hooks) end
     /** The command line Orca runs in the terminal's shell; a prompt given at launch is part of it. */
     command: z.string().min(1).max(TERMINAL_INPUT_MAX_BYTES),
     /** Starts empty: variables to add or override. Orca never shows the agent's environment. */
@@ -174,8 +182,11 @@ export const PLUGIN_HOOK_SPECS = {
     result: denyResultSchema,
     mutable: ['command', 'env'],
     deadlineMs: PLUGIN_HOOK_DEFAULT_DEADLINE_MS,
+    // FORK(desk-hooks) begin: restores, resumes and chats are asked too
+    // was: summary: '... Restores of saved sessions are not hooked.'
     summary:
-      'Orca is about to start an agent CLI in a terminal, from any launcher (new tab, workspace create, CLI, automation, orchestration). Change `command` or add `env` with `next`, or return `{ deny }` to refuse the launch. Restores of saved sessions are not hooked.'
+      'Orca is about to start an agent CLI: in a terminal, from any launcher (new tab, workspace create, CLI, automation, orchestration) or a restore or resume (`kind: "restore"`), or as a chat’s program (`kind: "chat"`, where `command` may only get words put in front). Change `command` or add `env` with `next`, or return `{ deny }` to refuse the start.'
+    // FORK(desk-hooks) end
   },
   'agent.prompt.before': {
     payload: agentPromptBeforeHookPayloadSchema,

@@ -25,7 +25,12 @@ export function setPluginHostRendererRequest(next: PluginHostRendererRequest | n
   request = next
 }
 
-async function ask(body: PluginViewRequestBody): Promise<void> {
+// FORK(desk-hooks) begin: other fork host methods send their own requests and read the reply
+// was: async function ask(body: PluginViewRequestBody): Promise<void> {
+export async function askPluginHostRenderer(
+  body: PluginViewRequestBody
+): Promise<Extract<PluginViewReply, { ok: true }>> {
+  // FORK(desk-hooks) end
   const pending = request?.(body) ?? null
   if (!pending) {
     throw new PluginHostCallError('unavailable', 'Orca has no window open to do this in')
@@ -41,16 +46,22 @@ async function ask(body: PluginViewRequestBody): Promise<void> {
       reply.code === PLUGIN_VIEW_NO_WORKSPACE_CODE || reply.code === 'action_unavailable'
     throw new PluginHostCallError(unavailable ? 'unavailable' : 'action_failed', reply.message)
   }
+  // FORK(desk-hooks) begin: the reply carries what was read
+  return reply
+  // FORK(desk-hooks) end
 }
 
 export function getPluginHostRendererActions(): PluginHostRendererActions | null {
   return request
     ? {
+        // FORK(desk-hooks) begin: `ask` is exported under its own name
+        // was: ask({ kind: ... }) in the three entries
         openFile: (worktreeId, relativePath) =>
-          ask({ kind: 'open-file', worktreeId, relativePath }),
-        runAction: (action) => ask({ kind: 'run-action', action }),
+          askPluginHostRenderer({ kind: 'open-file', worktreeId, relativePath }).then(() => {}),
+        runAction: (action) => askPluginHostRenderer({ kind: 'run-action', action }).then(() => {}),
         openFolderWorkspace: (folderWorkspaceId) =>
-          ask({ kind: 'open-folder-workspace', folderWorkspaceId })
+          askPluginHostRenderer({ kind: 'open-folder-workspace', folderWorkspaceId }).then(() => {})
+        // FORK(desk-hooks) end
       }
     : null
 }

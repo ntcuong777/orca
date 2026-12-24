@@ -12,6 +12,9 @@ import type { StructuredAgentDefinition } from '../../../native-chat/agent-sessi
 import type { StructuredAgentCommandSettings } from '../../../native-chat/agent-launch/structured-agent-command-resolution'
 import * as visuals from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { resolveAgentSessionLaunchDirectory } from './agent-session-launch-directory'
+// FORK(desk-hooks) begin: plugin hook for chats
+import { applyChatLaunchPluginHook } from './structured-chat-launch-hook'
+// FORK(desk-hooks) end
 import { admittedRecord } from './structured-agent-launch-record-admission'
 import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
 import type { StructuredAgentAdapterContext } from '../installation/structured-agent-runtime-registration-types'
@@ -289,13 +292,19 @@ export function composeStructuredLaunch<L>(
         logger: sources.logger
       })
       admittedRecord(definition, sources.store, identity.sessionId)
-      return {
+      // FORK(desk-hooks) begin: plugin hook for chats
+      // was: return {
+      return await applyChatLaunchPluginHook(definition.agent, record.location.workspaceId, {
+        // FORK(desk-hooks) end
         ...resolved.launch,
         cwd: resolved.cwd,
         env: child.env,
         envToDelete: child.envToDelete,
         commandEnv: { ...resolved.commandEnv, ...child.commandEnv }
-      }
+        // FORK(desk-hooks) begin: plugin hook for chats
+        // was: }
+      })
+      // FORK(desk-hooks) end
     } catch (error) {
       await resolved.launch.release?.().catch(() => undefined)
       throw error

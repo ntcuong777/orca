@@ -21889,6 +21889,10 @@
           "attention": "Needs attention",
           "active": "Active",
           "paused": "Paused"
+        },
+        "AutomationsPausedLine": {
+          "pausedBy": "Paused by {{value0}}",
+          "goOn": "Go on"
         }
       },
       "agent": {

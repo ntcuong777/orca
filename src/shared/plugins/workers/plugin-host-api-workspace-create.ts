@@ -66,6 +66,10 @@ const agentResumeParams = lazyZodSchema(() =>
     agent: z
       .enum(RESUMABLE_TUI_AGENTS)
       .refine((agent) => pluginResumeKey(agent) !== null, 'this agent cannot resume by session id'),
+    // FORK(desk-hooks) begin: a resumed agent can be told to go on
+    /** Sent to the agent as its next message, once it is ready; ignored when `started` is false. */
+    prompt: z.string().min(1).max(PLUGIN_HOST_TEXT_MAX_LENGTH).optional(),
+    // FORK(desk-hooks) end
     /** The session, as `agents.list`, `agent.status.changed` and `agent.listSessions` give its
      *  `sessionId`. */
     sessionId: pluginAgentSessionIdSchema
@@ -94,8 +98,11 @@ export const PLUGIN_WORKSPACE_CREATE_API = {
     result: workspaceCreateResult
   }),
   'agent.resume': spec({
+    // FORK(desk-hooks) begin: say what becomes of a prompt that cannot be sent
+    // was: the same summary without its last sentence
     summary:
-      "Resumes an agent's earlier session by its `sessionId` in a new terminal of a workspace, in the background; `started` is false when an Orca terminal already runs it. From host API 1.9, a session no Orca pane runs that Agent Session History lists on this computer (among the workspace's own sessions and the 200 newest) is prepared and started as Orca's own Resume does, in the agent account Orca would pick; only `agent:launch` is needed, since the plugin must already know the id. Other sessions, and workspaces on another host, resume by id. In WSL it uses the distro's default agent account, as `agent.launch` does.",
+      "Resumes an agent's earlier session by its `sessionId` in a new terminal of a workspace, in the background; `started` is false when an Orca terminal already runs it. From host API 1.9, a session no Orca pane runs that Agent Session History lists on this computer (among the workspace's own sessions and the 200 newest) is prepared and started as Orca's own Resume does, in the agent account Orca would pick; only `agent:launch` is needed, since the plugin must already know the id. Other sessions, and workspaces on another host, resume by id. In WSL it uses the distro's default agent account, as `agent.launch` does. A `prompt` is sent after the call has answered; one that cannot be delivered is only logged.",
+    // FORK(desk-hooks) end
     since: 8,
     scope: 'any-workspace',
     capability: 'agent:launch',

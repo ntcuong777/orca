@@ -34,6 +34,12 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
 import { findEditablePrimarySelectionPasteTarget } from '@/lib/clipboard/primary-selection/primary-selection-paste'
 import { NativeChatCopyOrcaSessionIdMenuItem } from './NativeChatCopyOrcaSessionIdMenuItem'
+// FORK(desk-hooks) begin: plugin entries for one chat line
+import {
+  NativeChatPluginLineMenuItems,
+  type NativeChatLineChat
+} from './NativeChatPluginLineMenuItems'
+// FORK(desk-hooks) end
 import { NativeChatSelectionQuote } from '../../selection-quotes/NativeChatSelectionQuote'
 import { NativeChatPaneMenuItems } from './NativeChatPaneMenuItems'
 import { NativeChatStructuredPaneMenuItems } from './NativeChatStructuredPaneMenuItems'
@@ -81,6 +87,9 @@ export type UseNativeChatContextMenuArgs = {
   splitShortcutLabels?: { right: string; down: string }
   chatPane?: { tabId: string; worktreeId: string; groupId: string; sessionId: string }
   chatSession?: NativeChatSessionMenuSource
+  // FORK(desk-hooks) begin: set for a chat that can be shown again
+  lineChat?: NativeChatLineChat
+  // FORK(desk-hooks) end
   /** A structured chat tab's Orca session ID; a chat in a terminal pane is that terminal's agent. */
   resolveOrcaSessionId?: () => Promise<string | null>
 } & NativeChatContextMenuTargetArgs
@@ -152,6 +161,9 @@ export function useNativeChatContextMenu({
   splitShortcutLabels,
   chatPane,
   chatSession,
+  // FORK(desk-hooks) begin: plugin entries for one chat line
+  lineChat,
+  // FORK(desk-hooks) end
   resolveOrcaSessionId,
   messageListRef,
   fileLinkContext = null,
@@ -291,6 +303,15 @@ export function useNativeChatContextMenu({
             }}
             rewind={rewind}
           />
+          {/* FORK(desk-hooks) begin: plugin entries for one chat line */}
+          {lineChat && target.replyTo ? (
+            <NativeChatPluginLineMenuItems
+              chat={lineChat}
+              line={target.replyTo.source}
+              selectedText={state.selectedText}
+            />
+          ) : null}
+          {/* FORK(desk-hooks) end */}
           {state.canPaste ? (
             <DropdownMenuItem onSelect={() => actions.onPaste()}>
               <Clipboard />

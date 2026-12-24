@@ -35,3 +35,90 @@ Own files: `plugin-panels/PluginPanelFillButton.tsx` and `plugin-panels/use-plug
 `RightSidebar.tsx`, and `src/renderer/src/store/plugins/navigation/plugin-panel-fill.ts` with its test.
 
 To drop it: remove the marked blocks, put back the `was:` lines, delete the own files.
+
+## desk-hooks
+
+### Chat lines and what is looked at
+
+What the Desk plugin needs: plugin entries on a chat message (a command whose id starts with `chat-line-`),
+and the proposed host methods `chat.reveal`, `chat.send` and `context.readLookingAt`. Stock Orca refuses the
+three methods, and the plugin does without them. `chat.send` sends one message to an idle chat through
+`agentSession.send`; a working chat, or one that waits for an answer, is refused. A chat with no turn yet has
+no status row and reads as no such chat.
+
+| File                                                                        | Marked places                                   |
+| --------------------------------------------------------------------------- | ----------------------------------------------- |
+| `src/shared/plugins/workers/plugin-host-api-worker-actions.ts`              | import, spread of the three methods             |
+| `src/main/plugins/workers/host-api/plugin-host-method-bindings.ts`          | import, spread of the three handlers            |
+| `src/main/plugins/view/plugin-host-renderer-actions.ts`                     | `ask` exported and returning the reply, callers |
+| `src/main/plugins/view/plugin-view-reply-schema.ts`                         | import, `lookingAt`                             |
+| `src/shared/plugins/view/plugin-view-protocol.ts`                           | import, two request kinds, `lookingAt`          |
+| `src/renderer/src/components/plugins/view/plugin-view-request-handler.ts`   | import, two cases                               |
+| `src/renderer/src/components/plugins/view/plugin-view-host-actions.ts`      | `resolveWorkspace` exported                     |
+| `.../native-chat/pane/actions/use-native-chat-context-menu.tsx`             | import, `lineChat` prop (2 places), menu items  |
+| `.../native-chat/pane/actions/use-structured-native-chat-pane-commands.tsx` | `lineChat`                                      |
+
+Own files: `plugin-host-api-looking-at.ts`, `plugin-host-looking-at-bindings.ts`, `plugin-host-api-chat-send.ts`,
+`plugin-host-chat-send-binding.ts` with its test, `plugin-view-looking-at.ts`,
+`NativeChatPluginLineMenuItems.tsx`, and the two `*looking-at.test.ts`.
+
+### Chat forks, usage limits and going on
+
+Plugin facts the Desk plugin reads; each is optional, so a plugin still loads in an Orca without them.
+
+| File                                                                                              | Marked places                                                              |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `src/shared/plugins/events/plugin-events.ts`                                                      | `mainAgent.usageLimit`, and `chatSessionId` with `forkedFromChatSessionId` |
+| `src/shared/plugins/workers/plugin-host-api-workspace-create.ts`                                  | the `prompt` of `agent.resume`, its summary line                           |
+| `src/main/plugins/workers/host-api/plugin-host-agent-resume-binding.ts`                           | import, argument, send                                                     |
+| `src/main/startup/plugin-startup/register-plugin-image-protocol.ts`                               | import, event projection                                                   |
+| `src/main/agent-hooks/server/server-ingest-structured.ts`                                         | import, chat facts on the emitted row                                      |
+| `src/main/native-chat/agent-session-wire/observations/structured-agent-session-status-summary.ts` | import, cut type, usage limit on the status row                            |
+
+Own files: `src/shared/plugins/events/plugin-chat-facts.ts`, `src/main/plugins/events/plugin-agent-desk-facts.ts`
+with its test, and `src/main/plugins/workers/host-api/plugin-resume-prompt.ts` with its test.
+
+### The wall around agents, and paused automations
+
+For the Desk plugin's wall around agents and its stop of everything. `agent.launch.before` is also
+asked when a saved terminal restarts its agent (`kind: "restore"`) and for a chat's agent program
+(`kind: "chat"`, only words put in front of the program are taken), and names SSH and WSL starts
+(`host`). A plugin can make its own launch hook fail closed while it needs that, and can pause
+Orca's own automation starts; the Automations page says so and offers "Go on".
+
+| File (under `src/`)                                                        | Marked places                                              |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `shared/plugins/events/plugin-hook-payloads.ts`                            | `kind` and `host` fields, the hook's summary               |
+| `shared/plugins/workers/plugin-host-api-automation-methods.ts`             | import and spread of the launch guard methods              |
+| `shared/settings/global-settings-types.ts`                                 | `automationsPausedBy`                                      |
+| `main/ipc/pty/spawn/spawn-agent-launch-plugin-hook.ts`                     | imports, args type, restores asked, `kind` and `host`, WSL |
+| `main/runtime/agent-session/launch/structured-agent-launch-composition.ts` | import, the chat hook around the composed launch           |
+| `main/plugins/hooks/plugin-hook-participants.ts`                           | imports, context field, `failsClosed`, its wiring          |
+| `main/plugins/runtime/plugin-runtime-binding.ts`                           | import, `requireStore` type, `pauseSettings`               |
+| `main/plugins/workers/host-api/plugin-host-automation-bindings.ts`         | import and spread of the launch guard handlers             |
+| `main/automations/automation-service.ts`                                   | imports, `duePasses`, the due pass                         |
+| `main/automations/automation-trigger-runs.ts`                              | import, store type, no event taken while paused            |
+| `main/automations/automation-scheduled-run-spread.test.ts`                 | `getSettings` in two store fakes                           |
+| `main/automations/run-history/run-writer.performance.test.ts`              | `getSettings` in the store fake                            |
+| `main/automations/dispatch/automation-dispatch-request.ts`                 | import, no scheduled or retried run while paused           |
+| `main/plugins/workers/host-api/plugin-host-service-bindings.ts`            | import, delegate type, `pauseSettings`                     |
+| `main/plugins/workers/host-api/plugin-host-method-bindings.ts`             | import, `pauseSettings` in the services type               |
+| `renderer/src/components/automations/AutomationsPageFrame.tsx`             | import, the "Paused by" line above the notice              |
+
+Only the plugin that paused may lift or replace its pause; the page's "Go on" always can. A plugin with
+`agent.setLaunchHookOnError: deny` whose worker no longer starts keeps launches refused. No page lifts that
+alone: disable the plugin.
+
+Own files: `automations/automation-pause.ts`, `automations/automation-pausable-due-passes.ts`, `ipc/pty/spawn/spawn-agent-launch-hook-facts.ts`,
+`plugins/hooks/plugin-hook-on-error.ts`, `plugins/workers/host-api/plugin-host-launch-guard-bindings.ts`,
+`runtime/agent-session/launch/structured-chat-launch-hook.ts` (all under `main/`),
+`shared/plugins/workers/plugin-host-api-launch-guard-methods.ts`, `AutomationsPausedLine.tsx` beside
+`AutomationsPageFrame.tsx`, and their tests.
+
+Generated files take no marks: `docs/reference/plugin-host-api.md`, `resources/plugins/declarative/orca.d.ts`,
+`resources/plugins/types/orca-host.d.ts`, `src/cli/skills/bundled-skill-guides.ts`, the two plugin-authoring
+references and `src/renderer/src/i18n/locales/en.json`. On a conflict take upstream's and run `pnpm generate:plugin-author-typings`,
+`generate:plugin-schemas`, `generate:plugin-declarative-typings`, `generate:plugin-authoring-skill-references` and
+`sync:localization-catalog`.
+
+To drop it: remove the marked blocks, put back the `was:` lines, delete the own files, run the generators.

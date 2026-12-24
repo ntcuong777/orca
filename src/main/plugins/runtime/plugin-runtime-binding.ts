@@ -19,6 +19,9 @@ import { pluginRuntimeRpc } from './plugin-runtime-rpc'
 import type { DispatcherOptions } from '../../runtime/rpc/dispatcher'
 import { DEFAULT_RPC_DISPATCH_CONFIG } from '../../runtime/rpc/methods/eager-rpc-method-registry'
 import type { PluginRuntimeRpc } from '../workers/host-api/plugin-host-runtime-call'
+// FORK(desk-hooks) begin: pause settings for plugins
+import type { AutomationPauseSettingsStore } from '../../automations/automation-pause'
+// FORK(desk-hooks) end
 import {
   pluginWorkspaceTerminal,
   projectPluginWorkspaceContext,
@@ -39,7 +42,12 @@ type RuntimeDelegateSource = Omit<
   'listAgentStatuses' | 'listAgentTaskTitles' | 'callRuntime'
 > & {
   listAgentTasksByPaneKey(): Readonly<Record<string, PluginAgentTask>>
-  requireStore(): { getSettings(): { notifications?: NotificationSettings } }
+  // FORK(desk-hooks) begin: pause settings for plugins
+  // was: requireStore(): { getSettings(): { notifications?: NotificationSettings } }
+  requireStore(): {
+    getSettings(): { notifications?: NotificationSettings }
+  } & AutomationPauseSettingsStore
+  // FORK(desk-hooks) end
 }
 
 type PluginAgentTask = Pick<AgentStatusOrchestrationContext, 'taskTitle' | 'dispatchStatus'>
@@ -86,6 +94,9 @@ export function pluginRuntimeDelegate(
 ): PluginRuntimeDelegate {
   return {
     ...(callRuntime ? { callRuntime } : {}),
+    // FORK(desk-hooks) begin: pause settings for plugins
+    pauseSettings: () => runtime.requireStore(),
+    // FORK(desk-hooks) end
     resolveActiveWorktreeContext: () => runtime.resolveActiveWorktreeContext(),
     listTerminals: (...args) => runtime.listTerminals(...args),
     sendTerminal: (...args) => runtime.sendTerminal(...args),

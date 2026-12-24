@@ -152,6 +152,9 @@ describe('due pass after a missed tick', () => {
     )
     const ctx = stubTriggerContext({
       store: {
+        // FORK(desk-hooks) begin: an event reads whether automations are paused
+        getSettings: () => ({}),
+        // FORK(desk-hooks) end
         listAutomations: () => [automation],
         listAutomationRuns: () => [],
         getLatestAutomationOccurrence: (entry, now) => {
@@ -309,6 +312,9 @@ describe('runOnceDue expiry without a deadline', () => {
     const dispatched: AutomationRun[] = []
     const ctx = stubTriggerContext({
       store: {
+        // FORK(desk-hooks) begin: an event reads whether automations are paused
+        getSettings: () => ({}),
+        // FORK(desk-hooks) end
         listAutomations: () => [automation],
         listAutomationRuns: () => runs,
         getLatestAutomationOccurrence: () => null,

@@ -10,6 +10,9 @@ import {
   type AutomationRunFailure
 } from '../../shared/automations/history/automation-run-failure-copy'
 import { onceClaimed, onceHasRetryableStartFailure } from '../../shared/automation-once'
+// FORK(desk-hooks) begin: paused automations
+import { automationsPausedBy, type AutomationPauseStore } from './automation-pause'
+// FORK(desk-hooks) end
 
 /** What a wait does beyond a run, whose run row is how its chat shows it ended: its expiry with no
  *  run, and its deletion after the run. */
@@ -28,6 +31,9 @@ export type AutomationTriggerRunContext = {
     | 'getLatestAutomationOccurrence'
     | 'getAutomationScheduleSpreadMs'
   > &
+    // FORK(desk-hooks) begin: an event reads whether automations are paused
+    AutomationPauseStore &
+    // FORK(desk-hooks) end
     Partial<Pick<Store, 'listAutomationRunsByAutomation'>>
   runs: AutomationRunWriter
   /** The wait the wake gate imposed before this scheduler pass. */
@@ -234,10 +240,18 @@ async function admitEvent(
 
 /** The automation, while it takes the event; one from before it existed (a source's late resend) starts nothing. */
 export function takingAutomation(
-  store: Pick<Store, 'listAutomations'>,
+  // FORK(desk-hooks) begin: no event starts a paused automation
+  // was: store: Pick<Store, 'listAutomations'>,
+  store: Pick<Store, 'listAutomations'> & AutomationPauseStore,
+  // FORK(desk-hooks) end
   automationId: string,
   event: AutomationRunEvent
 ): Automation | null {
+  // FORK(desk-hooks) begin: no event starts a paused automation
+  if (automationsPausedBy(store)) {
+    return null
+  }
+  // FORK(desk-hooks) end
   const automation = store.listAutomations().find((entry) => entry.id === automationId)
   return automation?.enabled &&
     event.occurredAt >= automation.createdAt &&

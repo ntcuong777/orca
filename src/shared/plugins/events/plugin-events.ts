@@ -78,11 +78,21 @@ export const agentStatusChangedPayloadSchema = lazyZodSchema(() =>
         /** The verdict on the main agent's last finished turn, the provider's or else the host-observed end
          *  (`interruption`, `unconfirmed`); present only while `state` is done. */
         outcome: z.enum(AGENT_TURN_OUTCOMES).optional(),
+        // FORK(desk-hooks) begin: the usage limit that stopped the main agent
+        /** Present only when a usage limit stopped the main agent and Orca will not go on by itself. */
+        usageLimit: z.object({ resetsAt: z.number().finite().positive().optional() }).optional(),
+        // FORK(desk-hooks) end
         // Why: the same bound the row normalizer applies; a stricter one here would reject the whole event.
         /** Stamped by the host the agent runs on (an SSH host's own clock), unlike `receivedAt`. */
         stateStartedAt: z.number().finite()
       })
       .optional(),
+    // FORK(desk-hooks) begin: the chat view's ids, so a plugin can tell a fork's chat
+    /** Orca's own id of the chat view this agent runs in; absent for a terminal agent. */
+    chatSessionId: z.string().min(1).max(512).optional(),
+    /** The `chatSessionId` of the chat this one was forked from in Orca's chat view. */
+    forkedFromChatSessionId: z.string().min(1).max(512).optional(),
+    // FORK(desk-hooks) end
     /** The agent's own session id, which `agent.resume` takes; absent when Orca has none, and
      *  before host API 1.8. */
     sessionId: pluginAgentSessionIdSchema.optional()

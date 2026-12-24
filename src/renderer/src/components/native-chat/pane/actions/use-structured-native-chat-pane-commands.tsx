@@ -60,6 +60,11 @@ export function useStructuredNativeChatPaneCommands({
     onHandOff: terminalPaneActions === undefined && handOff.available ? handOff.open : undefined,
     actions: terminalPaneActions,
     resolveOrcaSessionId,
+    // FORK(desk-hooks) begin: plugin entries for one chat line
+    lineChat: ownerWorktreeId
+      ? { workspaceId: ownerWorktreeId, chatSessionId: sessionId }
+      : undefined,
+    // FORK(desk-hooks) end
     showTerminalPaneActions: terminalPaneActions !== undefined,
     chatSession:
       ownerWorktreeId && terminalPaneActions === undefined && isVisible

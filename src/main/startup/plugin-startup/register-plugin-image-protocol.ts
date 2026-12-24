@@ -9,6 +9,9 @@ import { PLUGIN_IMAGE_SCHEME } from '../../../shared/plugins/images/plugin-image
 import { agentHookServer } from '../../agent-hooks/server/agent-hook-server'
 import { setAgentToolHookTerminalResolver } from '../../agent-hooks/tool-events/agent-tool-call-reader'
 import { projectPluginAgentStatusChangedPayload } from '../../plugins/events/plugin-agent-status-event'
+// FORK(desk-hooks) begin: import for the added event fields
+import { withDeskAgentFacts } from '../../plugins/events/plugin-agent-desk-facts'
+// FORK(desk-hooks) end
 import { setPluginHookRunner } from '../../plugins/hooks/plugin-hook-dispatch'
 import { setPluginFrameGuestLogSink } from '../../plugins/panels/guest-isolation/plugin-frame-guest-diagnostics'
 import {
@@ -103,7 +106,15 @@ export function bindMainProcessPluginRuntimeAndEvents(input: {
   registerRollback(
     agentHookServer.subscribeEnrichedStatus((enriched) => {
       forwardAgentStatus(
-        () => projectPluginAgentStatusChangedPayload(enriched, store),
+        // FORK(desk-hooks) begin: add the chat ids and the usage limit to the event
+        // was: () => projectPluginAgentStatusChangedPayload(enriched, store),
+        () =>
+          withDeskAgentFacts(
+            projectPluginAgentStatusChangedPayload(enriched, store),
+            enriched,
+            store.getSettings()
+          ),
+        // FORK(desk-hooks) end
         enriched.terminalHandle
       )
     })

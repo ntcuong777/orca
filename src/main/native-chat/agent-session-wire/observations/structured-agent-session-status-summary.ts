@@ -27,6 +27,9 @@ import type {
 import { structuredStatusSummariesEqual } from './structured-agent-session-status-summary-equality'
 import { structuredAgentRuntimeMetadata } from '../../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import { structuredAgentSessionAwaitsAnswer } from '../../../../shared/agent-session/view/structured-agent-session-async-questions'
+// FORK(desk-hooks) begin: import for the plugin usage limit
+import { withPluginUsageLimit } from '../../../../shared/plugins/events/plugin-chat-facts'
+// FORK(desk-hooks) end
 
 export function structuredAgentSessionStatusSummary({
   sessionId,
@@ -283,10 +286,16 @@ export function heldStatusSummaries(
   raw: AgentSessionStatusSummary,
   switchHeld: boolean,
   switchHold: AccountSwitchHold,
-  cut: { turnItemId: string } | null
+  // FORK(desk-hooks) begin: the cut's reset time is read below
+  // was: cut: { turnItemId: string } | null
+  cut: { turnItemId: string; resetsAt?: number } | null
+  // FORK(desk-hooks) end
 ): { held: AgentSessionStatusSummary; summary: AgentSessionStatusSummary } {
   if (!switchHeld || raw.status !== 'idle') {
-    return { held: raw, summary: raw }
+    // FORK(desk-hooks) begin: tell the status row about a limit Orca will not go past
+    // was: return { held: raw, summary: raw }
+    return { held: withPluginUsageLimit(raw, cut, switchHold), summary: raw }
+    // FORK(desk-hooks) end
   }
   const held = { ...raw, status: 'working' as const, turnOutcome: undefined }
   const switching = cut && (switchHold === 'pending' || switchHold === true)

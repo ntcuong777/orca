@@ -15,12 +15,21 @@ import { setAgentToolHookTerminalResolver } from '../../agent-hooks/tool-events/
 import type { PluginWorkerHandle } from '../workers/parent-process/plugin-host-process-types'
 import { PLUGIN_WORKER_READY_TIMEOUT_MS } from '../../../shared/plugins/workers/plugin-host-protocol'
 import { pluginApprovedRevision } from '../workers/worker-admission/plugin-resident-worker'
+// FORK(desk-hooks) begin: a launch hook may fail closed
+import { getPluginsDataDir } from '../discovery/plugin-discovery'
+import { pluginLaunchHookRefusesOnError } from './plugin-hook-on-error'
+// FORK(desk-hooks) end
 
 /** The event path's context (enabled, approved, not being removed; worker start; logs). */
 export type PluginHookHostContext = Pick<
   PluginEventDeliveryContext,
   'plugins' | 'isRuntimeApproved' | 'ensureWorker' | 'logWarning'
-> & { isEnabled: () => boolean }
+  // FORK(desk-hooks) begin: a launch hook may fail closed
+  // was: > & { isEnabled: () => boolean }
+> & { isEnabled: () => boolean } & {
+  refusesOnError?: (pluginKey: string, event: PluginHookName) => boolean
+}
+// FORK(desk-hooks) end
 
 /** Plugins Orca waits on for `event`: installed ones by key (stable on every platform), then
  *  development folders in the order they were added. */
@@ -96,12 +105,16 @@ export function createPluginHookRunner(context: PluginHookHostContext): PluginHo
         },
         log: (pluginKey, line) => context.logWarning(pluginKey)(line),
         now: () => performance.now(),
+        // FORK(desk-hooks) begin: a launch hook may fail closed
+        // was: the manifest check alone
         failsClosed: (pluginKey) =>
+          context.refusesOnError?.(pluginKey, event) === true ||
           participants
             .get(pluginKey)
             ?.manifest.contributes.hooks.some(
               (hook) => hook.event === event && hook.onError === 'deny'
             ) === true
+        // FORK(desk-hooks) end
       })
     }
   }
@@ -117,6 +130,14 @@ export function installPluginHookRunner(
   )
   const context = {
     ...service.eventDelivery,
+    // FORK(desk-hooks) begin: a launch hook may fail closed
+    refusesOnError: (pluginKey: string, event: string) =>
+      pluginLaunchHookRefusesOnError(
+        getPluginsDataDir(service.options.userDataPath),
+        pluginKey,
+        event
+      ),
+    // FORK(desk-hooks) end
     isEnabled: () => service.options.isPluginSystemEnabled()
   }
   setPluginHookRunner(createPluginHookRunner(context))

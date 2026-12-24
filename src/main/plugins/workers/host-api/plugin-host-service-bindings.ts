@@ -17,6 +17,9 @@ import {
   type PluginAgentStatusRow,
   type PluginListedTerminal
 } from './plugin-workspace-projection'
+// FORK(desk-hooks) begin: pause settings for plugins
+import type { AutomationPauseSettingsStore } from '../../../automations/automation-pause'
+// FORK(desk-hooks) end
 import type { PluginAppearanceService } from '../../appearance/plugin-appearance-service'
 import type { PluginEditorTypographySource } from '../../appearance/plugin-editor-typography'
 
@@ -49,6 +52,9 @@ export type PluginRuntimeDelegate = {
   listAgentTaskTitles?(): ReadonlyMap<string, string>
   /** The runtime RPC the `orca` CLI calls, in process; absent where none is bound. */
   callRuntime?: PluginRuntimeRpc
+  // FORK(desk-hooks) begin: pause settings for plugins
+  pauseSettings?: () => AutomationPauseSettingsStore
+  // FORK(desk-hooks) end
 }
 
 export function bindPluginHostServices(input: {
@@ -78,6 +84,9 @@ export function bindPluginHostServices(input: {
       ? statusBarServices(input.statusBar, input.declaredStatusBarItemIds, input.statusBarRevision)
       : null,
     runtimeRpc: delegate.callRuntime ?? null,
+    // FORK(desk-hooks) begin: pause settings for plugins
+    pauseSettings: delegate.pauseSettings ?? null,
+    // FORK(desk-hooks) end
     renderer: input.renderer ?? null,
     resolveActiveWorktreeContext: async () => {
       const context = await delegate.resolveActiveWorktreeContext()

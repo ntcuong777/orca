@@ -1,0 +1,50 @@
+import { PLUGIN_HOST_API } from '../../../../shared/plugins/workers/plugin-host-api'
+import { askPluginHostRenderer } from '../../view/plugin-host-renderer-actions'
+import { bind, type BoundPluginHostMethod } from './plugin-host-method-bind'
+import { PLUGIN_CHAT_SEND_HANDLERS } from './plugin-host-chat-send-binding'
+
+const api = PLUGIN_HOST_API
+
+export const PLUGIN_LOOKING_AT_HANDLERS = {
+  ...PLUGIN_CHAT_SEND_HANDLERS,
+  'chat.reveal': bind(
+    api['chat.reveal'],
+    async ({ workspaceId, chatSessionId, messageId }, { scope }) => {
+      scope.assertActive()
+      await askPluginHostRenderer({
+        kind: 'reveal-chat',
+        worktreeId: workspaceId,
+        chatSessionId,
+        ...(messageId ? { messageId } : {})
+      })
+      return { opened: true as const }
+    }
+  ),
+  'context.readLookingAt': bind(api['context.readLookingAt'], async (_params, ctx) => {
+    ctx.scope.assertActive()
+    const reply = await askPluginHostRenderer({ kind: 'read-looking-at' })
+    if (!reply.lookingAt) {
+      return null
+    }
+    const { terminal, ...rest } = reply.lookingAt
+    if (!terminal) {
+      return rest
+    }
+    // Without the list only the terminal's id is missing; the selection still reaches the plugin.
+    const listed = await ctx.services
+      .listWorktreeTerminals(rest.workspaceId)
+      .catch((error: unknown) => {
+        ctx.scope.log?.(`context.readLookingAt: no terminal id: ${String(error)}`)
+        return []
+      })
+    const terminalId = listed.find((entry) => entry.paneKey === terminal.paneKey)?.id
+    ctx.scope.assertActive()
+    return {
+      ...rest,
+      terminal: {
+        ...(terminalId ? { terminalId } : {}),
+        ...(terminal.selection ? { selection: terminal.selection } : {})
+      }
+    }
+  })
+} satisfies Record<string, BoundPluginHostMethod>

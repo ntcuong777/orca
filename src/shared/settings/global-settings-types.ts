@@ -344,6 +344,11 @@ export type GlobalSettings = GlobalSettingsBase & {
   skipCloseTerminalWithRunningProcessConfirm: boolean
   /** Why: deleting an automation also deletes its run history; keep this skip separate from worktree deletion. */
   skipDeleteAutomationConfirm: boolean
+  // FORK(desk-hooks) begin: paused automations
+  /** The plugin that paused Orca's own automation starts, `name` as shown; null or absent: not
+   *  paused. */
+  automationsPausedBy?: { pluginId: string; name: string } | null
+  // FORK(desk-hooks) end
   /** Why: deleting an artifact breaks a public link others may already hold; keep this skip separate from local deletions. */
   skipDeleteArtifactConfirm: boolean
   /** Why: a Codex rate-limit reset spends a scarce credit on the live account; keep this skip separate from local confirmations. */

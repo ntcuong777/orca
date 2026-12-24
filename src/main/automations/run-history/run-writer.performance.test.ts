@@ -415,6 +415,9 @@ it('unchanged repeat skips and expired refused waits do O(1) history passes with
 
     const ctx: AutomationTriggerRunContext = {
       store: {
+        // FORK(desk-hooks) begin: an event reads whether automations are paused
+        getSettings: () => ({}),
+        // FORK(desk-hooks) end
         listAutomations: () => automations,
         listAutomationRuns: (id?: string) => {
           singleListCalls++

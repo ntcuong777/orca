@@ -4,6 +4,9 @@ import { cn } from '@/lib/class-names'
 import { RAIL_PAGE_GUTTER_X, RailPageBody } from '@/components/rail-page/RailPage'
 import { useIsNarrowerThan } from '@/components/rail-page/use-is-narrower-than'
 import { RailPageBand } from '@/components/rail-page/RailPageHeader'
+// FORK(desk-hooks) begin: paused automations
+import { AutomationsPausedLine } from './AutomationsPausedLine'
+// FORK(desk-hooks) end
 
 /**
  * One column for every Automations page: the header and the body share width and gutter.
@@ -39,7 +42,16 @@ export function AutomationsPageFrame({
 }): React.JSX.Element {
   const headerRef = useRef<HTMLDivElement>(null)
   const compact = useIsNarrowerThan(headerRef, compactBelowPx)
-  const pageNotice = useContext(AutomationsPageNoticeContext)
+  // FORK(desk-hooks) begin: paused automations
+  // was: const pageNotice = useContext(AutomationsPageNoticeContext)
+  const ownerNotice = useContext(AutomationsPageNoticeContext)
+  const pageNotice = (
+    <>
+      <AutomationsPausedLine />
+      {ownerNotice}
+    </>
+  )
+  // FORK(desk-hooks) end
   return (
     <>
       <RailPageBand>

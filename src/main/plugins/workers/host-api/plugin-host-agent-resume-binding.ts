@@ -14,6 +14,9 @@ import {
   pluginWorkspaceSelector as workspaceSelector
 } from './plugin-host-runtime-call'
 import { recordPluginOpenedTerminal } from './plugin-opened-terminals'
+// FORK(desk-hooks) begin: import for the resume prompt
+import { submitResumePrompt } from './plugin-resume-prompt'
+// FORK(desk-hooks) end
 import type { PluginAgentStatusRow } from './plugin-workspace-projection'
 
 const worktreeShowAnswer = lazyZodSchema(() =>
@@ -52,7 +55,10 @@ function liveRow(
 export const PLUGIN_AGENT_RESUME_HANDLERS = {
   'agent.resume': bind(
     PLUGIN_HOST_API['agent.resume'],
-    async ({ workspaceId, agent, sessionId }, ctx) => {
+    // FORK(desk-hooks) begin: take the optional prompt
+    // was: async ({ workspaceId, agent, sessionId }, ctx) => {
+    async ({ workspaceId, agent, sessionId, prompt }, ctx) => {
+      // FORK(desk-hooks) end
       const worktree = workspaceSelector(workspaceId)
       const shown = worktreeShowAnswer.parse(
         await rpc(ctx.services)('worktree.show', { worktree })
@@ -96,6 +102,11 @@ export const PLUGIN_AGENT_RESUME_HANDLERS = {
         ctx.scope.assertActive()
         recordPluginOpenedTerminal(ctx.pluginId, answer.terminal.handle)
       }
+      // FORK(desk-hooks) begin: send the prompt to the agent just started
+      if (started && prompt) {
+        void submitResumePrompt(ctx, answer.terminal.handle, prompt)
+      }
+      // FORK(desk-hooks) end
       return { terminalId: answer.terminal.handle, started }
     }
   )

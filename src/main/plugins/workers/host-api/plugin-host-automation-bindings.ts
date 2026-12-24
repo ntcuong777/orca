@@ -25,6 +25,9 @@ import {
   projectPluginAutomations,
   type PluginAutomationRecord
 } from './plugin-automation-projection'
+// FORK(desk-hooks) begin: launch guard methods
+import { PLUGIN_LAUNCH_GUARD_HANDLERS } from './plugin-host-launch-guard-bindings'
+// FORK(desk-hooks) end
 import { pluginAutomationRefusal } from './plugin-automation-confirmation'
 
 const api = PLUGIN_HOST_API
@@ -111,6 +114,9 @@ async function automationTarget(
 }
 
 export const PLUGIN_AUTOMATION_HANDLERS = {
+  // FORK(desk-hooks) begin: launch guard methods
+  ...PLUGIN_LAUNCH_GUARD_HANDLERS,
+  // FORK(desk-hooks) end
   'automation.list': bind(api['automation.list'], async (_params, ctx) => {
     // No selector: every automation this Orca stores, the list `orca automations list` prints.
     const { automations } = automationListAnswer.parse(
