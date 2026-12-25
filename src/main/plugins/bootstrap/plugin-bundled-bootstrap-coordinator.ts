@@ -2,6 +2,8 @@ import {
   bootstrapBundledPlugins,
   type PluginBundledBootstrapResult
 } from './plugin-bundled-bootstrap'
+import { hasOfficialPluginPublisher } from '../../../shared/plugins/catalog/plugin-marketplace'
+import type { SetupTrustedPlugin, SetupTrustedPluginList } from './plugin-setup-trusted-list'
 
 type PluginBundledBootstrapRequest = Parameters<typeof bootstrapBundledPlugins>[0]
 
@@ -11,6 +13,9 @@ export class PluginBundledBootstrapCoordinator {
     refreshPlugins: () => Promise<void>
     /** Turns on shipped plugins that are content only; anything else waits for review. */
     approveContentPlugins?: (pluginKeys: readonly string[]) => Promise<void>
+    readSetupTrustedPlugins?: () => Promise<SetupTrustedPluginList>
+    /** Gets only the listed plugins this run installed or found intact. */
+    approveSetupTrustedPlugins?: (plugins: readonly SetupTrustedPlugin[]) => Promise<void>
     bootstrap?: typeof bootstrapBundledPlugins
   }
   private pending: Promise<void> = Promise.resolve()
@@ -33,6 +38,7 @@ export class PluginBundledBootstrapCoordinator {
     if (!this.options.isEnabled()) {
       return null
     }
+    const setupTrusted = await this.options.readSetupTrustedPlugins?.()
     const result = await (this.options.bootstrap ?? bootstrapBundledPlugins)({
       root: this.options.root,
       userDataPath: this.options.userDataPath,
@@ -41,12 +47,20 @@ export class PluginBundledBootstrapCoordinator {
         ? { blockedPluginReason: this.options.blockedPluginReason }
         : {}),
       ...(this.options.beforeRetire ? { beforeRetire: this.options.beforeRetire } : {}),
-      ...(this.options.afterRetire ? { afterRetire: this.options.afterRetire } : {})
+      ...(this.options.afterRetire ? { afterRetire: this.options.afterRetire } : {}),
+      ...(setupTrusted ? { setupTrusted } : {})
     })
     if (result.installed.length > 0 || result.retired.length > 0) {
       await this.options.refreshPlugins()
     }
-    await this.options.approveContentPlugins?.([...result.installed, ...result.unchanged])
+    const present = [...result.installed, ...result.unchanged]
+    // Why official only: a release vouches for what it ships, not for this computer's plugins.
+    await this.options.approveContentPlugins?.(present.filter(hasOfficialPluginPublisher))
+    if (setupTrusted?.kind === 'read') {
+      await this.options.approveSetupTrustedPlugins?.(
+        setupTrusted.plugins.filter((plugin) => present.includes(plugin.pluginKey))
+      )
+    }
     return result
   }
 }

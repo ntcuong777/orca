@@ -4,6 +4,11 @@ import type { DesktopCore } from '../../core-desktop/desktop-core'
 import type { Store } from '../../persistence/loading-store/store'
 import { approveBundledPluginsFromStore } from '../../plugins/bootstrap/plugin-bundled-approval'
 import { PluginBundledBootstrapCoordinator } from '../../plugins/bootstrap/plugin-bundled-bootstrap-coordinator'
+import { SETUP_TRUSTED_PLUGIN_LIST_PATH } from '../../plugins/bootstrap/plugin-setup-trusted-list'
+import {
+  createSetupTrustedPluginStartup,
+  keepsSetupPluginOff
+} from './setup-trusted-plugin-startup'
 import type { clearRemovedPluginSettings } from '../../plugins/installation/plugin-removal-settings'
 import type { clearPluginFrameStorage } from '../../plugins/panels/guest-isolation/plugin-frame-guest-sessions'
 import type { markPendingPluginFrameClear } from '../../plugins/panels/guest-isolation/plugin-frame-storage-cleanup'
@@ -55,7 +60,9 @@ export function createLazyBundledPluginBootstrapRequester(
       beforeRetire: async (pluginKey) => {
         const helpers = await loadRetirementHelpers()
         await helpers.markPendingPluginFrameClear(app.getPath('userData'), pluginKey)
-        helpers.clearRemovedPluginSettings(store, pluginKey)
+        helpers.clearRemovedPluginSettings(store, pluginKey, {
+          keepDisabled: keepsSetupPluginOff(store, pluginKey)
+        })
       },
       afterRetire: async (pluginKey) => {
         const helpers = retirementHelpers ?? (await loadRetirementHelpers())
@@ -63,7 +70,17 @@ export function createLazyBundledPluginBootstrapRequester(
       },
       refreshPlugins: () => core.pluginService?.refresh() ?? Promise.resolve(),
       approveContentPlugins: (pluginKeys) =>
-        approveBundledPluginsFromStore(store, pluginService, pluginKeys)
+        approveBundledPluginsFromStore(store, pluginService, pluginKeys),
+      // Why Linux only: elsewhere the path means nothing, and Windows reports no file owner.
+      ...(process.platform === 'linux'
+        ? createSetupTrustedPluginStartup({
+            listPath: SETUP_TRUSTED_PLUGIN_LIST_PATH,
+            store,
+            pluginService,
+            hostVersion: pluginHostVersion(app.getVersion()),
+            killListReason: (pluginKey) => core.pluginKillListService?.reason(pluginKey) ?? null
+          })
+        : {})
     }))
 
   return (): void => {

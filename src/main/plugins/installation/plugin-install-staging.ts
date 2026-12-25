@@ -26,6 +26,7 @@ import { renameWithWindowsRetry } from '../../filesystem/windows-rename-retry'
 import { hashPluginTree } from '../artifacts/plugin-content-hash'
 import { verifyHashAddressedPluginContent } from '../artifacts/plugin-content-integrity'
 import { publishPluginInstall } from './plugin-install-publication'
+import { makePluginFoldersRemovable } from './plugin-removable-folders'
 import { readPluginManifestText } from '../artifacts/plugin-manifest-file'
 import { pluginInstallTrustError } from './plugin-install-trust'
 import { pluginCatalogTakeoverError } from './plugin-catalog-install-guard'
@@ -224,6 +225,7 @@ export async function installStagedPluginTree(input: {
           return fromRoot !== '.git' && !fromRoot.startsWith(`.git${sep}`)
         }
       })
+      await makePluginFoldersRemovable(stagedVersionDir)
       const copiedHash = await hashPluginTree(stagedVersionDir)
       if (!copiedHash.ok || copiedHash.hash !== sourceInspection.contentHash) {
         return {

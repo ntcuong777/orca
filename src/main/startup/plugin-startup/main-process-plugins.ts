@@ -227,6 +227,10 @@ export async function initializeMainProcessPlugins(
             console.warn('[plugins] failed to apply plugin settings change:', error)
           })
         }
+        // Why: unloading a development folder uncovers the installed copy, which may need approval.
+        if ('devPluginPaths' in updates) {
+          requestBundledPluginBootstrap()
+        }
       })
     )
     bindMainProcessPluginRuntimeAndEvents({

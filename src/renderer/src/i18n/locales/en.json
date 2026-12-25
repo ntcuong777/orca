@@ -15265,6 +15265,7 @@
         "PluginConsentProvenance": {
           "official": "Official",
           "bundled": "Bundled with Orca",
+          "fromSetup": "From this computer's setup",
           "local": "Local folder",
           "community": "Community",
           "source": "Source",
@@ -16481,6 +16482,7 @@
         },
         "PluginDetailPage": {
           "bundled": "Bundled with Orca",
+          "trustedBySetup": "Trusted by this computer's setup",
           "localFolder": "Local folder",
           "gitUrl": "Git URL",
           "stoppedTitle": "Stopped after an error",

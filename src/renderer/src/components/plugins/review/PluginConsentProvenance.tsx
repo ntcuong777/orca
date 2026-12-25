@@ -5,6 +5,7 @@ import { Badge } from '../../ui/badge'
 import { Button } from '../../ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover'
 import { managedCatalogLabel } from '../presentation/plugin-author'
+import { LOCAL_PLUGIN_PUBLISHER } from '../../../../../shared/plugins/installation/plugin-publisher-derivation'
 
 export type PluginConsentSource = {
   kind: 'local-path' | 'git' | 'marketplace' | 'bundled'
@@ -64,7 +65,13 @@ function provenanceBadge(
   if (props.source?.kind === 'bundled') {
     return (
       <Badge variant="outline">
-        {t('auto.components.settings.PluginConsentProvenance.bundled', 'Bundled with Orca')}
+        {/* Why: a bundled install of a local plugin came from this computer's trusted list. */}
+        {props.publisher === LOCAL_PLUGIN_PUBLISHER
+          ? t(
+              'auto.components.settings.PluginConsentProvenance.fromSetup',
+              "From this computer's setup"
+            )
+          : t('auto.components.settings.PluginConsentProvenance.bundled', 'Bundled with Orca')}
       </Badge>
     )
   }

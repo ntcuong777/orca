@@ -1,6 +1,7 @@
 import { pluginBlockCopy } from '../presentation/plugin-block-copy'
 import { ArrowUpCircle, Copy, FileText, Hash, Loader2, RotateCcw, Trash2 } from 'lucide-react'
 import type { PluginHostListEntry } from '../../../../../shared/plugins/plugin-list-entry'
+import { isSetupTrustedInstall } from '../../../../../shared/plugins/installation/plugin-setup-trusted'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
@@ -240,7 +241,15 @@ export function installedPluginControls(
         ) : plugin.bundled ? (
           <DropdownMenuItem disabled>
             <Trash2 />
-            {t('auto.components.settings.PluginManagerRows.bundledWithOrca', 'Bundled with Orca')}
+            {isSetupTrustedInstall(plugin.pluginKey, plugin.source?.kind)
+              ? t(
+                  'auto.components.settings.PluginDetailPage.trustedBySetup',
+                  "Trusted by this computer's setup"
+                )
+              : t(
+                  'auto.components.settings.PluginManagerRows.bundledWithOrca',
+                  'Bundled with Orca'
+                )}
           </DropdownMenuItem>
         ) : null}
       </MoreButton>

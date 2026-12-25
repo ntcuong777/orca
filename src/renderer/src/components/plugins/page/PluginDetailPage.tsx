@@ -1,5 +1,6 @@
 import { SettingsBackButton } from '@/components/settings/navigation/SettingsBackButton'
 import { pluginDisplayText } from '../../../../../shared/plugins/plugin-display-text'
+import { isSetupTrustedInstall } from '../../../../../shared/plugins/installation/plugin-setup-trusted'
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { BadgeCheck } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
@@ -66,6 +67,12 @@ type PluginDetailPageProps = {
 
 function sourceLabel(entry: PluginListEntry, t: Translate = translate): string | null {
   const source = entry.installed?.source
+  if (isSetupTrustedInstall(entry.pluginKey, source?.kind)) {
+    return t(
+      'auto.components.settings.PluginDetailPage.trustedBySetup',
+      "Trusted by this computer's setup"
+    )
+  }
   if (entry.installed?.bundled || source?.kind === 'bundled') {
     return t('auto.components.settings.PluginDetailPage.bundled', 'Bundled with Orca')
   }
