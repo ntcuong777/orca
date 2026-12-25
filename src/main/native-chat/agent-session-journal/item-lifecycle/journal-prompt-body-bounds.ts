@@ -58,7 +58,7 @@ export function boundJournalPromptBody(
   // was: the field bounding below was this function's whole body
   const bounded = boundJournalPromptFields(body)
   const counted = bounded.kind === 'approval' ? boundJournalPromptInput(bounded) : bounded
-  return withPromptCuts(counted, journalPromptCuts(body, bounded, ''))
+  return withPromptCuts(counted, journalPromptCuts({ given: body, bounded }, ''))
 }
 
 /** The call's input has no room for a marker inside its JSON, so its cut is only recorded. */
@@ -83,37 +83,44 @@ export function boundJournalPromptInput(body: AgentJournalApprovalItem): AgentJo
 
 const TRUNCATION_MARKER = /\n\[Orca: output truncated — (\d+) bytes total, digest [0-9a-f]+\]$/
 
+/** A value as the provider gave it, beside what was kept of it. */
+type BoundedValue = { given: unknown; bounded: unknown }
+
 /** Reads the cuts off the bounded values: a marked text, or a list shorter than it was. */
 function journalPromptCuts(
-  before: unknown,
-  after: unknown,
+  { given, bounded }: BoundedValue,
   field: string
 ): AgentJournalPromptCut[] {
-  if (typeof after === 'string') {
-    const marker = TRUNCATION_MARKER.exec(after)
+  if (typeof bounded === 'string') {
+    const marker = TRUNCATION_MARKER.exec(bounded)
     return marker
       ? [
           {
             field,
             unit: 'bytes',
-            kept: Buffer.byteLength(after.slice(0, marker.index), 'utf8'),
+            kept: Buffer.byteLength(bounded.slice(0, marker.index), 'utf8'),
             total: Number(marker[1])
           }
         ]
       : []
   }
-  if (Array.isArray(before) && Array.isArray(after)) {
+  if (Array.isArray(given) && Array.isArray(bounded)) {
     const dropped: AgentJournalPromptCut[] =
-      after.length < before.length
-        ? [{ field, unit: 'entries', kept: after.length, total: before.length }]
+      bounded.length < given.length
+        ? [{ field, unit: 'entries', kept: bounded.length, total: given.length }]
         : []
     return dropped.concat(
-      after.flatMap((entry, index) => journalPromptCuts(before[index], entry, `${field}[${index}]`))
+      bounded.flatMap((entry, index) =>
+        journalPromptCuts({ given: given[index], bounded: entry }, `${field}[${index}]`)
+      )
     )
   }
-  return isPlainRecord(before) && isPlainRecord(after)
-    ? Object.keys(after).flatMap((key) =>
-        journalPromptCuts(before[key], after[key], field ? `${field}.${key}` : key)
+  return isPlainRecord(given) && isPlainRecord(bounded)
+    ? Object.keys(bounded).flatMap((key) =>
+        journalPromptCuts(
+          { given: given[key], bounded: bounded[key] },
+          field ? `${field}.${key}` : key
+        )
       )
     : []
 }
