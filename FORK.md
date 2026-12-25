@@ -150,3 +150,18 @@ The workspace palette also offers **Maximize or Restore Plugin Panel**. It
 uses the existing panel fill preference for the shown panel. The own file is
 `src/renderer/src/components/cmd-j/plugin-panel-fill-quick-action.ts`, with
 marked blocks in `quick-actions.ts` and `quick-action-context.ts` beside it.
+
+## Hermes launch model
+
+The plugin launch schema has no per-call model field, and the launch hook has no per-call identifier
+to pair a model with a pending launch. The plugin prompt is delivered after launch. The core change
+exposes the existing terminal model machinery to `agent.launch` and teaches that machinery the
+Hermes `--model` flag supported by the pinned Hermes TUI parser.
+
+`agent.launch({ workspaceId, agent: 'hermes', model, prompt? })` accepts a model ID of 1–160 ASCII
+characters, beginning with a letter or digit and continuing with letters, digits, or `._+:@/-`.
+Hermes validates model availability for its configured provider. Explicit model launches refuse
+custom executable commands. Without a model, the existing launch path applies.
+
+Marked files: plugin host workspace method schema and bindings, launch option catalog, terminal launch command builder,
+startup-query planner, and their tests. The Hermes catalog file owns the model ID grammar and CLI flag mapping.

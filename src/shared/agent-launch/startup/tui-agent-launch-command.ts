@@ -1,3 +1,9 @@
+// FORK(desk-hermes-model) begin: Keep model validation and startup planning in the existing command modules
+/* oxlint-disable max-lines -- The fork adds a small Hermes launch check to the upstream planner. */
+// FORK(desk-hermes-model) end
+// FORK(desk-hermes-model) begin: Validate model IDs at command construction
+import { isHermesLaunchModelId } from '../../agent-session/options/catalog-providers/agent-session-option-catalog-hermes'
+// FORK(desk-hermes-model) end
 import { uniqueSourceArgValue } from '../choices/agent-choice-args'
 import { getAgentResumeLaunchModelArgs } from './agent-resume-argv'
 import {
@@ -97,6 +103,15 @@ export function resolveAgentLaunchCommand(args: {
   agentHostPlatform?: NodeJS.Platform | null
 }): ResolvedAgentLaunchCommand {
   const override = args.cmdOverrides[args.agent]
+  // FORK(desk-hermes-model) begin: Require a safe model ID and the built-in launcher
+  const hermesModel = args.agent === 'hermes' ? args.sessionOptions?.model : undefined
+  if (hermesModel !== undefined && !isHermesLaunchModelId(hermesModel)) {
+    return { ok: false, error: 'Invalid Hermes model ID.' }
+  }
+  if (hermesModel !== undefined && override) {
+    return { ok: false, error: 'A Hermes model requires the built-in launch command.' }
+  }
+  // FORK(desk-hermes-model) end
   const command =
     override ||
     getTuiAgentLaunchCommand(TUI_AGENT_CONFIG[args.agent], args.platform, {
@@ -137,6 +152,11 @@ export function resolveAgentLaunchCommand(args: {
     modelContext,
     effortContext
   )
+  // FORK(desk-hermes-model) begin: Refuse a model choice that cannot reach Hermes
+  if (hermesModel !== undefined && resolvedOptions.appliedValues.model !== hermesModel) {
+    return { ok: false, error: 'Could not apply the requested Hermes model.' }
+  }
+  // FORK(desk-hermes-model) end
   if (override && args.sessionOptionsOverrideAgentArgs) {
     const overrideTokens = tokenizeStartupCommand(override, args.shell)
     if (!overrideTokens.ok) {

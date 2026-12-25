@@ -1,3 +1,6 @@
+// FORK(desk-hermes-model) begin: Hermes launch model validation
+import { isHermesLaunchModelId } from '../../agent-session/options/catalog-providers/agent-session-option-catalog-hermes'
+// FORK(desk-hermes-model) end
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
@@ -209,14 +212,18 @@ export const pluginAgentSchema = lazyZodSchema(() =>
   z.string().min(1).max(64).refine(isTuiAgent, 'unknown agent')
 )
 
+// FORK(desk-hermes-model) begin: Share the ID validation with terminal startup
 const agentLaunchParams = lazyZodSchema(() =>
   z.strictObject({
     workspaceId,
     agent: pluginAgentSchema,
+    /** An explicit Hermes model for this launch. */
+    model: z.string().refine(isHermesLaunchModelId, 'invalid Hermes model ID').optional(),
     /** Sent to the agent as its first message. */
     prompt: z.string().min(1).max(TEXT_MAX).optional()
   })
 )
+// FORK(desk-hermes-model) end
 const agentLaunchResult = lazyZodSchema(() =>
   z.object({
     /** The agent's terminal, as `terminal.read` and `terminal.sendText` take it. */
@@ -322,8 +329,10 @@ export const PLUGIN_WORKSPACE_ACTIONS_API = {
     result: terminalReadResult
   }),
   'agent.launch': spec({
+    // FORK(desk-hermes-model) begin: Document the per-launch model
     summary:
-      "Starts an agent's CLI in a new terminal of a workspace, in the background, and returns as soon as it starts; a `prompt` is sent once the agent is ready.",
+      "Starts an agent's CLI in a new terminal of a workspace, in the background, and returns as soon as it starts; a `prompt` is sent once the agent is ready. Hermes accepts a per-launch `model`.",
+    // FORK(desk-hermes-model) end
     since: 3,
     scope: 'any-workspace',
     capability: 'agent:launch',

@@ -1,3 +1,6 @@
+// FORK(desk-hermes-model) begin: Hermes terminal model flags
+import { HERMES_LAUNCH_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-hermes'
+// FORK(desk-hermes-model) end
 import { DSH_LAUNCH_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-dsh'
 import { OPENCODE_LAUNCH_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-opencode'
 import { CODEBUDDY_SESSION_OPTION_CATALOG } from './catalog-providers/agent-session-option-catalog-codebuddy'
@@ -95,6 +98,11 @@ export function sessionOptionValueIsValid(value: unknown): value is SessionOptio
 export function getAgentSessionOptionLaunchCatalog(
   agent: AgentType
 ): AgentSessionOptionCatalog | null {
+  // FORK(desk-hermes-model) begin: Resolve Hermes launch model options
+  if (agent === 'hermes') {
+    return HERMES_LAUNCH_OPTION_CATALOG
+  }
+  // FORK(desk-hermes-model) end
   return agent === 'copilot'
     ? COPILOT_LAUNCH_OPTION_CATALOG
     : agent === 'opencode'

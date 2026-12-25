@@ -448,3 +448,43 @@ describe('antigravity Agent View on Start suppression', () => {
     )
   })
 })
+
+// FORK(desk-hermes-model) begin: Check Windows model escaping and startup refusal
+it('keeps the Hermes model in the Windows startup query command', () => {
+  const plan = buildAgentStartupPlan({
+    agent: 'hermes',
+    cmdOverrides: {},
+    platform: 'win32',
+    shell: 'powershell',
+    agentArgs: '--model=old/model -p work',
+    sessionOptions: { model: 'hermes' },
+    sessionOptionsOverrideAgentArgs: true,
+    prompt: 'Fixture query'
+  })
+  const script = Buffer.from(plan?.launchCommand.split(' ').at(-1) ?? '', 'base64').toString(
+    'utf16le'
+  )
+  expect(script).toContain("'--model=hermes'")
+  expect(script).toContain("'-p' 'work'")
+  expect(script).not.toContain('old/model')
+  expect(plan?.env?.ORCA_HERMES_STARTUP_QUERY).toBe('Fixture query')
+})
+
+it.each([
+  { cmdOverrides: {}, model: '-m' },
+  { cmdOverrides: { hermes: 'wrapper hermes' }, model: 'provider/model' }
+])(
+  'rejects an unsafe model or custom launcher during Hermes startup',
+  ({ cmdOverrides, model }) => {
+    const plan = buildAgentStartupPlan({
+      agent: 'hermes',
+      cmdOverrides,
+      platform: 'linux',
+      prompt: '',
+      allowEmptyPromptLaunch: true,
+      sessionOptions: { model }
+    })
+    expect(plan).toBeNull()
+  }
+)
+// FORK(desk-hermes-model) end

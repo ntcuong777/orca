@@ -1,5 +1,11 @@
 import { afterEach, expect, it } from 'vitest'
 
+// FORK(desk-hermes-model) begin: Use the real planner in the inert plugin launch fixture
+import { getDefaultSettings } from '../../../shared/orca-profiles/constants'
+import { tokenizeStartupCommand } from '../../../shared/agent-launch/startup/tui-agent-startup-shell'
+import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
+import { resolveAgentTerminalCreateOptions } from '../../runtime/terminal/launch/runtime-agent-terminal-startup'
+// FORK(desk-hermes-model) end
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { AGENT_LAUNCH_METHODS } from '../../runtime/rpc/methods/agent-launch/agent-launch'
 import { pluginHostCallRevoked } from '../workers/host-api/plugin-host-call-scope'
@@ -22,11 +28,31 @@ function launchFixture({ pauseBeforeSpawn = false, pauseBeforePrompt = false } =
   const settled = Promise.withResolvers<void>()
   const terminals: string[] = []
   const writtenPrompts: string[] = []
+  // FORK(desk-hermes-model) begin: Record the startup plan without opening a PTY
+  const plannedCommands: string[] = []
+  const settings = {
+    ...getDefaultSettings('/fixture-home'),
+    agentPermissionDefault: 'own' as const,
+    agentDefaultArgs: { hermes: '-m configured/model -p project' },
+    nativeChatProviders: { codex: true }
+  }
+  const store = { getSettings: () => settings }
+  const workspace = {
+    id: workspaceId,
+    path: '/fixture-worktree',
+    connectionId: 'fixture-ssh',
+    repo: null,
+    folderWorkspace: null
+  }
+  // FORK(desk-hermes-model) end
   let approved = true
 
   const runtime = {
     getRuntimeId: () => 'fixture-runtime',
-    requireStore: () => ({ getSettings: () => ({ nativeChatProviders: { codex: true } }) }),
+    // FORK(desk-hermes-model) begin: Share fixture settings with startup
+    // was: requireStore: () => ({ getSettings: () => ({ nativeChatProviders: { codex: true } }) }),
+    requireStore: () => store,
+    // FORK(desk-hermes-model) end
     getStructuredAgentSessionCreateSupport: async () => ({ supported: true }),
     showTerminalWorkspaceLaunchScope: async () => {
       if (pauseBeforeSpawn) {
@@ -35,7 +61,27 @@ function launchFixture({ pauseBeforeSpawn = false, pauseBeforePrompt = false } =
       }
       return { id: workspaceId, path: '/fixture-worktree', connectionId: null }
     },
-    createTerminal: async (selector: string) => {
+    // FORK(desk-hermes-model) begin: Render explicit Hermes model launches for an inert SSH host
+    // was: createTerminal: async (selector: string) => {
+    createTerminal: async (
+      selector: string,
+      options: Parameters<OrcaRuntimeService['createTerminal']>[1]
+    ) => {
+      if (options?.startupAgent === 'hermes') {
+        const plan = await resolveAgentTerminalCreateOptions(
+          workspace,
+          options,
+          {
+            // oxlint-disable-next-line typescript/consistent-type-assertions -- The planner only reads settings for this SSH scope.
+            store: store as unknown as RuntimeStore,
+            hostIdentity: 'fixture-runtime',
+            toSessionOptions: () => undefined
+          },
+          options.sessionOptions
+        )
+        plannedCommands.push(plan.command ?? '')
+      }
+      // FORK(desk-hermes-model) end
       terminals.push(selector)
       return { handle: terminalId }
     },
@@ -101,6 +147,11 @@ function launchFixture({ pauseBeforeSpawn = false, pauseBeforePrompt = false } =
         { workspaceId, agent: 'codex', ...(firstPrompt ? { prompt: firstPrompt } : {}) },
         'worker'
       ),
+    // FORK(desk-hermes-model) begin: Test launch arguments across the plugin service boundary
+    launchModel: (agent: string, model: string) =>
+      hostCall(plugin, 'agent.launch', { workspaceId, agent, model }, 'worker'),
+    plannedCommands,
+    // FORK(desk-hermes-model) end
     revoke: () => {
       approved = false
     },
@@ -146,3 +197,32 @@ it('withholds the prompt when approval is revoked while the composer opens', asy
   await fixture.settled
   expect(fixture.writtenPrompts).toEqual([])
 })
+
+// FORK(desk-hermes-model) begin: Verify the model reaches Hermes as one intact argument
+it('applies an explicit Hermes model on the resolved host and retains the profile', async () => {
+  const fixture = launchFixture()
+  await expect(fixture.launchModel('hermes', 'provider/model+fast@2026:free')).resolves.toEqual({
+    ok: true,
+    value: { terminalId }
+  })
+  const parsed = tokenizeStartupCommand(fixture.plannedCommands[0], 'posix')
+  expect(parsed.ok ? parsed.tokens : parsed).toEqual([
+    'hermes',
+    '--tui',
+    '-p',
+    'project',
+    '--model=provider/model+fast@2026:free'
+  ])
+})
+
+it.each([
+  ['codex', 'provider/model'],
+  ['hermes', '--yolo'],
+  ['hermes', 'model\n'],
+  ['hermes', 'model; false']
+])('refuses %s model %j before starting a terminal', async (agent, model) => {
+  const fixture = launchFixture()
+  await expect(fixture.launchModel(agent, model)).resolves.toMatchObject({ ok: false })
+  expect(fixture.terminals).toEqual([])
+})
+// FORK(desk-hermes-model) end

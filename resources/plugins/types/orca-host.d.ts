@@ -196,9 +196,9 @@ declare module 'orca/host' {
       result: { lines: string[]; truncated: boolean }
       surfaces: "worker"
     }
-    /** Starts an agent's CLI in a new terminal of a workspace, in the background, and returns as soon as it starts; a `prompt` is sent once the agent is ready. Since host API 1.3. */
+    /** Starts an agent's CLI in a new terminal of a workspace, in the background, and returns as soon as it starts; a `prompt` is sent once the agent is ready. Hermes accepts a per-launch `model`. Since host API 1.3. */
     "agent.launch": {
-      params: { workspaceId: string; agent: string; prompt?: string }
+      params: { workspaceId: string; agent: string; model?: string; prompt?: string }
       result: { terminalId: string }
       surfaces: "worker"
     }

@@ -1,3 +1,6 @@
+// FORK(desk-hermes-model) begin: Keep model validation and startup planning in the existing command modules
+/* oxlint-disable max-lines -- The fork adds a small Hermes launch check to the upstream planner. */
+// FORK(desk-hermes-model) end
 import { withoutBlockedFullAccess } from '../permissions/agent-full-access-args'
 import { withFreshOmpLaunch, isFreshOmpLaunchCommand } from './omp-fresh-launch'
 import { withOmpDraftCleanup } from './omp-draft-launch'
@@ -71,13 +74,22 @@ function planAgentStartup(args: AgentStartupPlanArgs): AgentStartupPlan | null {
   const shell = resolveStartupShell(platform, args.shell)
   const trimmedPrompt = prompt.trim()
   const config = TUI_AGENT_CONFIG[agent]
-  const usesQuery = config.promptInjectionMode === 'hermes-query' && Boolean(trimmedPrompt)
+  // FORK(desk-hermes-model) begin: Compile the model and default flags together before query wrapping
+  // was: const usesQuery = config.promptInjectionMode === 'hermes-query' && Boolean(trimmedPrompt)
+  const querySplicesConfiguredArgs =
+    config.promptInjectionMode === 'hermes-query' &&
+    Boolean(trimmedPrompt) &&
+    args.sessionOptions?.model === undefined
+  // FORK(desk-hermes-model) end
   const baseCommand = resolveAgentLaunchCommand({
     agent,
     cmdOverrides,
     platform,
     shell,
-    agentArgs: usesQuery ? null : args.agentArgs,
+    // FORK(desk-hermes-model) begin: Apply model precedence before wrapping the query
+    // was: agentArgs: usesQuery ? null : args.agentArgs,
+    agentArgs: querySplicesConfiguredArgs ? null : args.agentArgs,
+    // FORK(desk-hermes-model) end
     sessionOptions: args.sessionOptions,
     sessionOptionsOverrideAgentArgs: args.sessionOptionsOverrideAgentArgs,
     isRemote: args.isRemote,
@@ -93,7 +105,9 @@ function planAgentStartup(args: AgentStartupPlanArgs): AgentStartupPlan | null {
   const launchCommand =
     agent === 'omp' ? withFreshOmpLaunch(baseCommand.command, shell) : baseCommand.command
   // Hermes query launches splice agentArgs themselves; record them anyway so a resume keeps them.
-  const recordedCommand = usesQuery
+  // FORK(desk-hermes-model) begin: Record the effective Hermes launch arguments
+  // was: const recordedCommand = usesQuery
+  const recordedCommand = querySplicesConfiguredArgs
     ? resolveAgentLaunchCommand({
         agent,
         cmdOverrides,
@@ -103,6 +117,7 @@ function planAgentStartup(args: AgentStartupPlanArgs): AgentStartupPlan | null {
         isRemote: args.isRemote
       })
     : baseCommand
+  // FORK(desk-hermes-model) end
   const launchConfig = buildSleepingAgentLaunchConfig({
     ...args,
     ...(recordedCommand.ok ? recordedCommand.resumeLaunch : baseCommand.resumeLaunch)
@@ -170,7 +185,10 @@ function planAgentStartup(args: AgentStartupPlanArgs): AgentStartupPlan | null {
   if (config.promptInjectionMode === 'hermes-query') {
     const queryPlan = planHermesStartupQuery({
       baseCommand: baseCommand.command,
-      agentArgs: args.agentArgs,
+      // FORK(desk-hermes-model) begin: Avoid appending configured args twice
+      // was: agentArgs: args.agentArgs,
+      agentArgs: querySplicesConfiguredArgs ? args.agentArgs : null,
+      // FORK(desk-hermes-model) end
       prompt: trimmedPrompt,
       agentEnv,
       platform,

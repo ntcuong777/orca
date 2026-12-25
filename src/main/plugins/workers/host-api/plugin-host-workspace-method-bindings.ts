@@ -141,6 +141,11 @@ export const PLUGIN_WORKSPACE_ACTION_HANDLERS = {
     }
   }),
   'agent.launch': bind(api['agent.launch'], async (params, ctx) => {
+    // FORK(desk-hermes-model) begin: Refuse model overrides for other agents
+    if (params.model !== undefined && params.agent !== 'hermes') {
+      throw new Error('Only Hermes supports a model in plugin agent.launch.')
+    }
+    // FORK(desk-hermes-model) end
     const prompt = params.prompt?.trim() ? params.prompt : undefined
     const published = Promise.withResolvers<unknown>()
     const launch = effect(
@@ -149,6 +154,9 @@ export const PLUGIN_WORKSPACE_ACTION_HANDLERS = {
       {
         target: { kind: 'existing', worktree: workspaceSelector(params.workspaceId) },
         agent: params.agent,
+        // FORK(desk-hermes-model) begin: Pass the model to the existing startup planner
+        ...(params.model === undefined ? {} : { sessionOptions: { model: params.model } }),
+        // FORK(desk-hermes-model) end
         // A terminal, so `terminal.read` and `terminal.sendText` reach the agent the call returns.
         surface: 'terminal',
         ...(prompt ? { prompt: { text: prompt, delivery: 'submit' } } : {}),
