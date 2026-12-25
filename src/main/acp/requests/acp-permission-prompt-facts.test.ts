@@ -65,6 +65,11 @@ describe('what an ACP permission prompt says would run', () => {
     })
   })
 
+  it.each([null, undefined])('keeps the announced input when a later update sends %s', (rawInput) => {
+    const announced = [{ rawInput: { command: 'ls' } }, { rawInput, status: 'pending' }]
+    expect(inputOf(card(request, announced))).toBe('{"command":"ls"}')
+  })
+
   it('says how much of a long input and of a long reason it cut', () => {
     const rawInput = 'x'.repeat(200_000)
     const reason = 'r'.repeat(600)
