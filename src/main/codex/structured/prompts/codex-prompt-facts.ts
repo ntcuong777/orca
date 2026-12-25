@@ -29,9 +29,11 @@ const CODEX_REQUEST_ONLY_KEYS = new Set([
   'availableDecisions'
 ])
 
+/** The id and raw input of the call a Codex approval request asks about. */
 export function codexPromptToolCall(input: {
   method: string
   params: unknown
+  /** The command or changes of the announced item, as text. */
   detail: string | null
 }): AgentJournalPromptToolCall {
   const params = readParams(input.params)
@@ -63,6 +65,7 @@ export function codexPromptToolCall(input: {
         : null
   }
 }
+/** What one question's card drops: questions of the whole request, and options of this question. */
 export function codexQuestionCuts(
   questions: readonly unknown[],
   question: Record<string, unknown>,

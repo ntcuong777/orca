@@ -61,7 +61,8 @@ export function boundJournalPromptBody(
   return withPromptCuts(counted, journalPromptCuts({ given: body, bounded }, ''))
 }
 
-/** The call's input has no room for a marker inside its JSON, so its cut is only recorded. */
+/** Holds `toolCall.inputJson` to the prompt text limit and records the cut. JSON has no room for a
+ *  marker, so `cuts` is the only sign. */
 export function boundJournalPromptInput(body: AgentJournalApprovalItem): AgentJournalApprovalItem {
   const input = body.toolCall?.inputJson
   if (!input) {
@@ -86,7 +87,8 @@ const TRUNCATION_MARKER = /\n\[Orca: output truncated — (\d+) bytes total, dig
 /** A value as the provider gave it, beside what was kept of it. */
 type BoundedValue = { given: unknown; bounded: unknown }
 
-/** Reads the cuts off the bounded values: a marked text, or a list shorter than it was. */
+/** Reads the cuts off the bounded values: a marked text, or a list shorter than it was. `field` is
+ *  the value's path in the prompt, `''` for the prompt itself. */
 function journalPromptCuts(
   { given, bounded }: BoundedValue,
   field: string

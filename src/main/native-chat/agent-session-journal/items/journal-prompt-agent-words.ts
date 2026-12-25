@@ -35,6 +35,8 @@ function promptRows(target: Target, item: AgentJournalRenderItem) {
     : null
 }
 
+/** `body` with the producer's last words in the item's turn, or as it was when there are none. Reads
+ *  every earlier row as said before the prompt, so call it when the prompt starts to wait. */
 function lastWords(
   db: Database.Database,
   target: Target,
