@@ -133,7 +133,10 @@ global plugin command. Main checks the registered chord and sends it through
 Orca's normal shortcut dispatcher. The dispatcher checks the current command
 and app state before execution. Primary chords only, with composition,
 native editing chords, and possible Ctrl+Alt/AltGr on Linux and Windows
-left with the panel. Ordinary browser pages keep their existing routing.
+left with the panel. A browser guest can forward a registered primary
+function-key chord to a local Orca renderer. Page bindings and the element
+grab binding keep their priority. The browser extension adds no route for
+printable keys.
 
 | File (under `src/main/`)                                                          | Marked places                           |
 | --------------------------------------------------------------------------------- | --------------------------------------- |
@@ -150,6 +153,9 @@ The workspace palette also offers **Maximize or Restore Plugin Panel**. It
 uses the existing panel fill preference for the shown panel. The own file is
 `src/renderer/src/components/cmd-j/plugin-panel-fill-quick-action.ts`, with
 marked blocks in `quick-actions.ts` and `quick-action-context.ts` beside it.
+
+Own file `browser-guest-page-chord.ts` beside the guest dispatcher holds the existing
+page binding precedence. Restore its match table and function inline when dropping this fork.
 
 ## Hermes launch model
 

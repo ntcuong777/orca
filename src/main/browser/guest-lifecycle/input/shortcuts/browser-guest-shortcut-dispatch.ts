@@ -9,8 +9,16 @@ import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/i
 import type { BrowserPageZoomDirection } from '../../../../../shared/browser/site-settings/browser-page-zoom'
 import type { BrowserFindTarget } from '../../../../../shared/browser/guest-lifecycle/browser-find-source'
 import { replayableShortcut } from '../../../../../shared/browser/guest-lifecycle/browser-page-command-target'
-import { claimChordForPlugin } from '../../../../plugins/commands/plugin-chord-claims'
+// FORK(desk-keys) begin: resolve standalone browser plugin chord eligibility.
+import {
+  claimChordForPlugin,
+  isStandaloneBrowserPluginChord
+} from '../../../../plugins/commands/plugin-chord-claims'
+// FORK(desk-keys) end
 import type { ResolveRenderer } from '../../browser-guest-renderer-target'
+// FORK(desk-keys) begin: share page shortcut precedence with the browser plugin guard.
+import { matchBrowserPageChord, type BrowserPageChord } from './browser-guest-page-chord'
+// FORK(desk-keys) end
 import {
   matchesGuestTabShortcut,
   matchesGuestReboundWorktreeChord
@@ -125,10 +133,19 @@ export function forwardGuestShortcutInput(
     !page &&
     hasModifier(input, primaryModifier) &&
     !nativeChatPromptClaimsShortcut(input, process.platform)
+  // A local browser guest can yield a non-text function key after its page and grab bindings.
+  const standaloneBrowserRenderer =
+    action === null && page && isStandaloneBrowserPluginChord(input)
+      ? resolveRenderer(browserTabId)
+      : null
+  const claimLocalBrowserChord =
+    standaloneBrowserRenderer !== null &&
+    isLocalRenderer?.(standaloneBrowserRenderer) === true &&
+    !keybindingMatchesAction('browser.grabElement', input, process.platform, keybindings)
   // FORK(desk-keys) end
   if (
-    // FORK(desk-keys) begin: opt in only from plugin panel policy.
-    (action !== null || panelClaimsStandaloneChord) &&
+    // FORK(desk-keys) begin: isolated panels and local browser function keys can opt in.
+    (action !== null || panelClaimsStandaloneChord || claimLocalBrowserChord) &&
     // FORK(desk-keys) end
     // FORK(desk-keys) begin: standalone chords have no built-in action to defer to.
     (action?.type !== 'dictationKeyDown' || forwardsDictation) &&
@@ -143,7 +160,9 @@ export function forwardGuestShortcutInput(
       keybindings,
       matchOptions: { context: 'app' },
       isAutoRepeat: Boolean(input.isAutoRepeat),
-      target: resolveRenderer(browserTabId)
+      // FORK(desk-keys) begin: reuse the browser renderer already checked for locality.
+      target: standaloneBrowserRenderer ?? resolveRenderer(browserTabId)
+      // FORK(desk-keys) end
     })
   ) {
     event.preventDefault()
@@ -309,31 +328,5 @@ export function forwardGuestShortcutInput(
   return true
 }
 
-// In precedence order: the first match wins, for the dispatch chain and the plugin-claim exclusion alike.
-const BROWSER_PAGE_CHORDS = [
-  'browser.focusAddressBar',
-  'browser.showHistory',
-  'browser.hardReload',
-  'browser.reload',
-  'browser.find',
-  'browser.annotateElement',
-  'browser.back',
-  'browser.forward'
-] as const
-
-type BrowserPageChord = (typeof BROWSER_PAGE_CHORDS)[number]
-
-function matchBrowserPageChord(
-  input: GuestShortcutInput,
-  keybindings: KeybindingOverrides | undefined,
-  hasWorkspace: () => boolean
-): BrowserPageChord | null {
-  return (
-    BROWSER_PAGE_CHORDS.find(
-      (id) =>
-        keybindingMatchesAction(id, input, process.platform, keybindings) &&
-        // Client-hosted panes have no workspace or annotation listener; leave the chord to the page.
-        (id !== 'browser.annotateElement' || hasWorkspace())
-    ) ?? null
-  )
-}
+// FORK(desk-keys) begin: page bindings moved to browser-guest-page-chord.ts.
+// FORK(desk-keys) end

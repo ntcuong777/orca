@@ -1,9 +1,15 @@
 import type { WebContents } from 'electron'
 import { replayableShortcut } from '../../../shared/browser/guest-lifecycle/browser-page-command-target'
 import {
+  // FORK(desk-keys) begin: preserve text input when claiming standalone browser keys.
+  nativeChatPromptClaimsShortcut,
+  // FORK(desk-keys) end
   textInputOwnsComposition,
   type TextShortcutInput
 } from '../../../shared/keybindings/text-input-shortcut-policy'
+// FORK(desk-keys) begin: resolve the primary modifier for browser plugin chords.
+import { hasModifier } from '../../../shared/keybindings/parser'
+// FORK(desk-keys) end
 import type { KeybindingMatchOptions, KeybindingOverrides } from '../../../shared/keybindings/types'
 import {
   isPunctuationIndexJump,
@@ -66,3 +72,15 @@ export function claimChordForPlugin(args: {
   }
   return true
 }
+
+// FORK(desk-keys) begin: browser guests can forward only standalone primary function keys.
+export function isStandaloneBrowserPluginChord(input: TextShortcutInput): boolean {
+  const platform = process.platform
+  const primary = platform === 'darwin' ? 'meta' : 'control'
+  return (
+    /^F(?:[1-9]|1[0-9]|2[0-4])$/.test(input.key ?? '') &&
+    hasModifier(input, primary) &&
+    !nativeChatPromptClaimsShortcut(input, platform)
+  )
+}
+// FORK(desk-keys) end

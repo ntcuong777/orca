@@ -378,3 +378,75 @@ describe('standalone plugin chords in guest input', () => {
   })
 })
 // FORK(desk-keys) end
+
+// FORK(desk-keys) begin: local browser guests yield only safe, registered function chords.
+describe('standalone plugin function chords in a browser', () => {
+  afterEach(() => setPluginChordCommands(() => []))
+
+  it.each<
+    [
+      Partial<{
+        isAutoRepeat: boolean
+        local: boolean
+        reserved: 'browser.grabElement' | 'browser.find'
+        isComposing: boolean
+        altGraph: boolean
+        key: string
+        code: string
+        disabled: boolean
+      }>,
+      [boolean, string[]]
+    ]
+  >([
+    [{}, [true, ['ui:browserPageTabShortcut']]],
+    [{ isAutoRepeat: true }, [true, []]],
+    [{ local: false }, [false, []]],
+    [{ reserved: 'browser.grabElement' }, [false, []]],
+    [{ reserved: 'browser.find' }, [true, ['ui:findInBrowserPage']]],
+    [{ isComposing: true }, [false, []]],
+    [{ altGraph: true }, [false, []]],
+    [{ key: 'j', code: 'KeyJ' }, [false, []]],
+    [{ disabled: true }, [false, []]]
+  ])('routes %j', (input, expected) => {
+    const { local = true, reserved, disabled, ...keyInput } = input
+    setPluginChordCommands(() =>
+      disabled
+        ? []
+        : [
+            {
+              pluginKey: 'local.sample',
+              id: 'go',
+              title: 'Go',
+              context: 'global',
+              handler: { type: 'worker' },
+              keybindings: [
+                { key: 'Mod+Shift+F10', when: 'global' },
+                { key: 'Mod+Shift+J', when: 'global' }
+              ]
+            }
+          ]
+    )
+    let prevented = false
+    const events: string[] = []
+    const renderer = { send: (channel: string) => events.push(channel) }
+    forwardGuestShortcutInput(
+      {
+        browserTabId: 'browser-1',
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only send() is used.
+        resolveRenderer: () => renderer as unknown as Electron.WebContents,
+        isLocalRenderer: () => local,
+        getKeybindings: () => (reserved ? { [reserved]: ['Mod+Shift+F10'] } : undefined),
+        forwardBrowserPageZoom: () => {}
+      },
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only preventDefault() is used.
+      {
+        preventDefault: () => {
+          prevented = true
+        }
+      } as unknown as Electron.Event,
+      { ...makeModLInput(), key: 'F10', code: 'F10', shift: true, ...keyInput }
+    )
+    expect([prevented, events]).toEqual(expected)
+  })
+})
+// FORK(desk-keys) end
