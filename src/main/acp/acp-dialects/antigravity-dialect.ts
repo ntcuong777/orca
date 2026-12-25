@@ -4,7 +4,9 @@ import {
   isAntigravityVerificationNotice
 } from '../../../shared/agent-accounts/antigravity/antigravity-account-verification'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
+// FORK(prompt-whole-command) begin: no cut here any more
+// was: import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
+// FORK(prompt-whole-command) end
 import { AcpAgentError, acpErrorDataWords } from '../transport/acp-errors'
 import { readAcpPermissionRequest } from '../protocol/acp-permission-requests'
 import { acpPermissionPresentation } from '../requests/acp-timeline-requests'
@@ -43,7 +45,9 @@ import {
 
 export { antigravityListedFamilySelection, antigravityModelChoices }
 
-const WARNING_MAX_CHARS = 512
+// FORK(prompt-whole-command) begin: the limit moved to the shared presentation
+// was: const WARNING_MAX_CHARS = 512
+// FORK(prompt-whole-command) end
 const securityWarningSchema = lazyZodSchema(() =>
   z.looseObject({
     'agy.security.warning': z.looseObject({
@@ -62,8 +66,11 @@ function warnedApproval(method: string, params: unknown): AcpRequestPresentation
     .map((found) => found?.message?.trim() || found?.title?.trim())
     .find(Boolean)
   return warning
-    ? acpPermissionPresentation(params, sliceAtCodeUnitLimit(warning, WARNING_MAX_CHARS))
-    : undefined
+    ? // FORK(prompt-whole-command) begin: the presentation cuts, and records the cut
+      // was: acpPermissionPresentation(params, sliceAtCodeUnitLimit(warning, WARNING_MAX_CHARS))
+      acpPermissionPresentation(params, warning)
+    : // FORK(prompt-whole-command) end
+      undefined
 }
 
 // Normalize the server's command-field variants to command/cwd and stdout/exitCode, and its

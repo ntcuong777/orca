@@ -61,7 +61,10 @@ type ToolSnapshot = {
 export class AcpToolTimeline {
   private readonly tools = new Map<string, ToolSnapshot>()
   // Closing updates may omit fields; only their running journal copies are previews.
-  private readonly whole = new Map<string, { input?: unknown; output?: string }>()
+  // FORK(prompt-whole-command) begin: keep the arguments as sent beside what the dialect made of them
+  // was: private readonly whole = new Map<string, { input?: unknown; output?: string }>()
+  private readonly whole = new Map<string, { input?: unknown; output?: string; sent?: unknown }>()
+  // FORK(prompt-whole-command) end
   /** Running calls whose start a cut replay lost; their saved rows keep what updates omit. */
   private readonly unseen = new Set<string>()
   readonly backgrounded = new AcpToolBackgroundHandoff()
@@ -123,6 +126,11 @@ export class AcpToolTimeline {
     return input === undefined ? body : { ...body, input }
   }
 
+  // FORK(prompt-whole-command) begin: read by permission prompts
+  /** A running call's arguments as the agent sent them; undefined when it sent none. */
+  sentInput = (toolCallId: string): unknown => this.whole.get(toolCallId)?.sent
+  // FORK(prompt-whole-command) end
+
   /** Orca inferred this task from a call that continued past its foreground wait. */
   backgrounds = (toolCallId: string): boolean => this.backgrounded.has(toolCallId)
 
@@ -179,7 +187,12 @@ export class AcpToolTimeline {
             ? 'running'
             : (previous?.body.state ?? 'running')
     if (state === 'running' && retain) {
-      this.whole.set(update.toolCallId, { input, output })
+      // FORK(prompt-whole-command) begin: a prompt must show what the agent sent, not a rewrite
+      // was: this.whole.set(update.toolCallId, { input, output })
+      const sent =
+        raw.rawInput === undefined || update.rawInput === undefined ? held?.sent : raw.rawInput
+      this.whole.set(update.toolCallId, { input, output, sent })
+      // FORK(prompt-whole-command) end
     } else {
       this.whole.delete(update.toolCallId)
     }

@@ -22,8 +22,25 @@ import { readAcpPermissionRequest } from '../protocol/acp-permission-requests'
 import {
   AGENT_JOURNAL_THREAD_SCOPE,
   isAgentJournalPromptIntent,
+  // FORK(prompt-whole-command) begin: the type of the body built below
+  type AgentJournalApprovalItem,
+  // FORK(prompt-whole-command) end
   type AgentJournalToolCallItem
 } from '../../../shared/agent-session/journal/agent-session-journal-types'
+// FORK(prompt-whole-command) begin: what the added prompt fields need
+import {
+  promptCharacterCut,
+  promptInputJson,
+  withPromptCuts
+} from '../../../shared/agent-session/journal/agent-session-journal-prompt-facts'
+import { MAX_TOOL_DETAIL_LENGTH } from '../../../shared/native-chat/tools/native-chat-tool-summary'
+import {
+  boundJournalPromptInput,
+  journalMarkedTextCut
+} from '../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
+import { withAnnouncedPromptInput } from './acp-announced-prompt-input'
+import { withPlanPromptInput } from './acp-plan-prompt-input'
+// FORK(prompt-whole-command) end
 
 /** `call` reads the running call the request names; it and `dialect` fill in a request with no title. */
 export function acpPermissionPresentation(
@@ -46,23 +63,45 @@ export function acpPermissionPresentation(
     : undefined
   const title = plan ? 'Review proposed plan' : toolName ? `Allow ${toolName}?` : toolCall.title
   const input = untitled ? (toolCall.rawInput ?? announced?.input) : plan?.text
+  // FORK(prompt-whole-command) begin: keep the whole input, and record the cuts of the old fields
+  // was: `about` was `description ?? (... ? permissionReason(toolCall) : '')`, already cut
+  const said = description ?? (dialect?.permissionContentIsReason ? permissionReason(toolCall) : '')
+  // Only the request's own reason ends with `…`; a dialect's description never did.
   const about =
-    description ?? (dialect?.permissionContentIsReason ? permissionReason(toolCall) : '')
+    said.length > REASON_MAX_CHARS
+      ? `${sliceAtCodeUnitLimit(said, REASON_MAX_CHARS)}${description === undefined ? '…' : ''}`
+      : said
   return {
-    body: {
-      kind: 'approval',
-      title: title || 'Permission requested',
-      ...(toolName ? { toolName } : {}),
-      ...(about ? { description: about } : {}),
-      ...(plan ? { subject: plan } : {}),
-      detail: toolInputDetail(input),
-      options: options.map((option) => ({
-        id: option.optionId,
-        label: dialect?.permissionOptionLabel?.(option) ?? option.name,
-        ...(isAgentJournalPromptIntent(option.kind) ? { intent: option.kind } : {})
-      })),
-      resolution: pendingAcpResolution
-    },
+    body: boundJournalPromptInput(
+      withPromptCuts<AgentJournalApprovalItem>(
+        {
+          toolCall: { id: toolCall.toolCallId, inputJson: promptInputJson(toolCall.rawInput) },
+          ...(!plan && toolCall.title ? { titleByAgent: true } : {}),
+          // FORK(prompt-whole-command) end
+          kind: 'approval',
+          title: title || 'Permission requested',
+          ...(toolName ? { toolName } : {}),
+          ...(about ? { description: about } : {}),
+          ...(plan ? { subject: plan } : {}),
+          detail: toolInputDetail(input),
+          options: options.map((option) => ({
+            id: option.optionId,
+            label: dialect?.permissionOptionLabel?.(option) ?? option.name,
+            ...(isAgentJournalPromptIntent(option.kind) ? { intent: option.kind } : {})
+          })),
+          resolution: pendingAcpResolution
+          // FORK(prompt-whole-command) begin: the cuts of `description` and `detail`
+          // was: },
+        },
+        [
+          promptCharacterCut('description', said, REASON_MAX_CHARS),
+          promptCharacterCut('detail', formatToolInput(input), MAX_TOOL_DETAIL_LENGTH),
+          // A dialect bounds a long plan with a mark only.
+          plan ? journalMarkedTextCut('subject.text', plan.text) : null
+        ]
+      )
+    ),
+    // FORK(prompt-whole-command) end
     reply: (response) => {
       if (response === null) {
         return { outcome: { outcome: 'cancelled' } }
@@ -137,9 +176,10 @@ function permissionReason({ title, rawInput, content }: ToolCallUpdate): string 
       (text) => text && !shown.some((said) => typeof said === 'string' && said.includes(text))
     )
     .join('\n')
-  return reason.length > REASON_MAX_CHARS
-    ? `${sliceAtCodeUnitLimit(reason, REASON_MAX_CHARS)}…`
-    : reason
+  // FORK(prompt-whole-command) begin: the caller cuts, so the real length is known
+  // was: return reason.length > REASON_MAX_CHARS ? `${sliceAtCodeUnitLimit(reason, REASON_MAX_CHARS)}…` : reason
+  return reason
+  // FORK(prompt-whole-command) end
 }
 
 function toolInputDetail(input: unknown): string | null {
@@ -220,7 +260,10 @@ export function translateAcpRequest(
             ]
     }
   }
-  const presentation =
+  // FORK(prompt-whole-command) begin: an input only the announced call holds is added below
+  // was: const presentation =
+  const shown =
+    // FORK(prompt-whole-command) end
     options.dialect.request?.(method, params) ??
     (method === 'session/request_permission'
       ? acpPermissionPresentation(
@@ -235,6 +278,11 @@ export function translateAcpRequest(
         ? acpUrlElicitationPresentation(params)
         : acpFormElicitationPresentation(params)
       : undefined)
+  // FORK(prompt-whole-command) begin: goose, Hermes and Kimi requests read no announced call
+  const presentation = withPlanPromptInput(
+    withAnnouncedPromptInput(shown, () => (callId ? options.tools.sentInput(callId) : undefined))
+  )
+  // FORK(prompt-whole-command) end
   if (!presentation) {
     // OpenCode 1.x repeats completed writes through unadvertised client methods; omit their rows.
     if (UNADVERTISED_CLIENT_METHOD.test(method)) {

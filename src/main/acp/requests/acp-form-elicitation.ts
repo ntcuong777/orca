@@ -222,6 +222,20 @@ export function acpFormElicitationPresentation(
     ...(first?.freeTextQuestionId ? { freeTextQuestionId: first.freeTextQuestionId } : {}),
     ...(first?.freeTextInput ? { freeTextInput: first.freeTextInput } : {}),
     questions,
+    // FORK(prompt-whole-command) begin: say which optional fields the card leaves out
+    ...(keys.length > MAX_JOURNAL_GROUPED_PROMPT_QUESTIONS
+      ? {
+          cuts: [
+            {
+              field: 'questions',
+              unit: 'entries' as const,
+              kept: MAX_JOURNAL_GROUPED_PROMPT_QUESTIONS,
+              total: keys.length
+            }
+          ]
+        }
+      : {}),
+    // FORK(prompt-whole-command) end
     resolution: pendingAcpResolution
   }
   return {

@@ -9,6 +9,13 @@ import type {
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { isPlanApprovalSubject } from '../../../../shared/agent-session/requests/prompts/agent-session-approval-subject'
 import { boundInlineText, boundPayload } from './journal-payload-bounds'
+// FORK(prompt-whole-command) begin: what recording a cut needs
+import {
+  withPromptCuts,
+  type AgentJournalPromptCut
+} from '../../../../shared/agent-session/journal/agent-session-journal-prompt-facts'
+import { isPlainRecord } from '../../../../shared/validation/plain-record'
+// FORK(prompt-whole-command) end
 
 export const MAX_JOURNAL_PROMPT_OPTIONS = 64
 export const MAX_JOURNAL_GROUPED_PROMPT_QUESTIONS = 4
@@ -47,6 +54,92 @@ export function boundJournalPromptBody(
 export function boundJournalPromptBody(
   body: AgentJournalApprovalItem | AgentJournalQuestionItem
 ): AgentJournalApprovalItem | AgentJournalQuestionItem {
+  // FORK(prompt-whole-command) begin: record every cut, and bound the call's input
+  // was: the field bounding below was this function's whole body
+  const bounded = boundJournalPromptFields(body)
+  const counted = bounded.kind === 'approval' ? boundJournalPromptInput(bounded) : bounded
+  return withPromptCuts(counted, journalPromptCuts({ given: body, bounded }, ''))
+}
+
+/** Holds `toolCall.inputJson` to the prompt text limit and records the cut. JSON has no room for a
+ *  marker, so `cuts` is the only sign. */
+export function boundJournalPromptInput(body: AgentJournalApprovalItem): AgentJournalApprovalItem {
+  const input = body.toolCall?.inputJson
+  if (!input) {
+    return body
+  }
+  const { head, byteLength, truncated } = boundPayload(input, JOURNAL_PROMPT_TEXT_LIMITS)
+  if (!truncated) {
+    return body
+  }
+  return withPromptCuts({ ...body, toolCall: { ...body.toolCall, inputJson: head } }, [
+    {
+      field: 'toolCall.inputJson',
+      unit: 'bytes',
+      kept: Buffer.byteLength(head, 'utf8'),
+      total: byteLength
+    }
+  ])
+}
+
+const TRUNCATION_MARKER = /\n\[Orca: output truncated — (\d+) bytes total, digest [0-9a-f]+\]$/
+
+/** The cut of a text bounded earlier, read off its marker; null when it carries none. */
+export function journalMarkedTextCut(field: string, text: string): AgentJournalPromptCut | null {
+  const marker = TRUNCATION_MARKER.exec(text)
+  return marker
+    ? {
+        field,
+        unit: 'bytes',
+        kept: Buffer.byteLength(text.slice(0, marker.index), 'utf8'),
+        total: Number(marker[1])
+      }
+    : null
+}
+
+/** Lists in `cuts` every text of a prompt that was bounded with a marker only. */
+export function recordJournalPromptMarks(body: AgentJournalQuestionItem): AgentJournalQuestionItem {
+  return withPromptCuts(body, journalPromptCuts({ given: body, bounded: body }, ''))
+}
+
+/** A value as the provider gave it, beside what was kept of it. */
+type BoundedValue = { given: unknown; bounded: unknown }
+
+/** Reads the cuts off the bounded values: a marked text, or a list shorter than it was. `field` is
+ *  the value's path in the prompt, `''` for the prompt itself. */
+function journalPromptCuts(
+  { given, bounded }: BoundedValue,
+  field: string
+): AgentJournalPromptCut[] {
+  if (typeof bounded === 'string') {
+    const cut = journalMarkedTextCut(field, bounded)
+    return cut ? [cut] : []
+  }
+  if (Array.isArray(given) && Array.isArray(bounded)) {
+    const dropped: AgentJournalPromptCut[] =
+      bounded.length < given.length
+        ? [{ field, unit: 'entries', kept: bounded.length, total: given.length }]
+        : []
+    return dropped.concat(
+      bounded.flatMap((entry, index) =>
+        journalPromptCuts({ given: given[index], bounded: entry }, `${field}[${index}]`)
+      )
+    )
+  }
+  return isPlainRecord(given) && isPlainRecord(bounded)
+    ? Object.keys(bounded).flatMap((key) =>
+        journalPromptCuts(
+          { given: given[key], bounded: bounded[key] },
+          field ? `${field}.${key}` : key
+        )
+      )
+    : []
+}
+
+function boundJournalPromptFields(
+  body: AgentJournalApprovalItem | AgentJournalQuestionItem
+): AgentJournalApprovalItem | AgentJournalQuestionItem {
+  // FORK(prompt-whole-command) end
   if (body.kind === 'approval') {
     return {
       ...body,

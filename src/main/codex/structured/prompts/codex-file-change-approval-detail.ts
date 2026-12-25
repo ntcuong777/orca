@@ -4,6 +4,9 @@ import {
   readCodexItemStreamRecord,
   readCodexItemStreamString
 } from '../items/codex-structured-item-stream-events'
+// FORK(prompt-whole-command) begin: say how many entries the text leaves out
+import { codexDroppedChangesNote } from './codex-dropped-changes'
+// FORK(prompt-whole-command) end
 
 export function codexFileChangeApprovalDetail(changes: unknown): string | null {
   if (!Array.isArray(changes)) {
@@ -37,7 +40,12 @@ export function codexFileChangeApprovalDetail(changes: unknown): string | null {
   const patches = files
     .filter((file) => file.diff.length > 0)
     .map((file) => (files.length === 1 ? file.diff : `${file.path}\n${file.diff}`))
-  return boundInlineText([summary, ...patches].join('\n\n'), {
+  // FORK(prompt-whole-command) begin: first, so that the bound below keeps it
+  // was: return boundInlineText([summary, ...patches].join('\n\n'), {
+  const note = codexDroppedChangesNote({ listed: files.length, total: changes.length })
+  const parts = [...(note ? [note] : []), summary, ...patches]
+  return boundInlineText(parts.join('\n\n'), {
+    // FORK(prompt-whole-command) end
     inlineHeadBytes: MAX_CODEX_DETAIL_BYTES
   }).text
 }
