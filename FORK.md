@@ -22,6 +22,10 @@ only the marked places can conflict.
 
 `git config rerere.enabled true` makes git repeat a solution you gave once.
 
+After the merge, record which upstream release the branch now holds. In the Nix configuration's checkout:
+`pkgs/by-name/or/orca-ide/stamp_release.py --fork <this checkout>`. It writes `orca-upstream-release` and commits
+that one file. The Nix package reads its version from there.
+
 ## plugin-panel-fill
 
 A plugin panel can cover the workspace: a button in the right sidebar's top chrome, remembered per panel. With custom desktop titlebar controls, the button sits
