@@ -25,6 +25,9 @@ import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getNativeChatSplitQuickActions } from './native-chat-split-quick-actions'
 import { getEditorReloadQuickAction } from './editor-reload-quick-action'
+// FORK(desk-keys) begin: expose panel size in the keyboard palette.
+import { getPluginPanelFillQuickAction } from './plugin-panel-fill-quick-action'
+// FORK(desk-keys) end
 
 export type CmdJQuickActionRunResult =
   | { status: 'ok' }
@@ -203,6 +206,9 @@ export const getCmdJQuickActions = createLocalizedCatalog((): CmdJQuickAction[] 
   },
   ...getNativeChatSplitQuickActions(),
   getEditorReloadQuickAction(),
+  // FORK(desk-keys) begin: keyboard command to maximize or restore the shown panel.
+  getPluginPanelFillQuickAction(),
+  // FORK(desk-keys) end
   {
     id: CREATE_WORKSPACE_QUICK_ACTION_ID,
     kind: 'action',

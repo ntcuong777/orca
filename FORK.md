@@ -125,3 +125,28 @@ references and `src/renderer/src/i18n/locales/en.json`. On a conflict take upstr
 `sync:localization-catalog`.
 
 To drop it: remove the marked blocks, put back the `was:` lines, delete the own files, run the generators.
+
+## desk-keys
+
+An isolated plugin panel can forward a standalone shortcut for a live, approved
+global plugin command. Main checks the registered chord and sends it through
+Orca's normal shortcut dispatcher. The dispatcher checks the current command
+and app state before execution. Primary chords only, with composition,
+native editing chords, and possible Ctrl+Alt/AltGr on Linux and Windows
+left with the panel. Ordinary browser pages keep their existing routing.
+
+| File (under `src/main/`)                                                          | Marked places                           |
+| --------------------------------------------------------------------------------- | --------------------------------------- |
+| `plugins/panels/guest-isolation/plugin-frame-guest-policies.ts`                   | Opt-in for isolated panels              |
+| `browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-forwarding.ts`    | Pass the opt-in to dispatch             |
+| `browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-dispatch.ts`      | Standalone chord eligibility            |
+| `browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-dispatch.test.ts` | Guest scope and input regression checks |
+| `plugins/commands/plugin-chord-claims.ts`                                         | Claim a chord without a built-in action |
+
+To drop it, remove the marked changes and restore the original required
+built-in action in the claim and dispatch checks.
+
+The workspace palette also offers **Maximize or Restore Plugin Panel**. It
+uses the existing panel fill preference for the shown panel. The own file is
+`src/renderer/src/components/cmd-j/plugin-panel-fill-quick-action.ts`, with
+marked blocks in `quick-actions.ts` and `quick-action-context.ts` beside it.

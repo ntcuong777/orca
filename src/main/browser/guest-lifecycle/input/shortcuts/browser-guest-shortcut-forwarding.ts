@@ -37,6 +37,9 @@ export function setupGuestShortcutForwarding(args: {
   resolveWorkspaceId?: (browserTabId: string) => string | null
   /** False for plugin frames (see GuestShortcutForwardContext). */
   browserPage?: boolean
+  // FORK(desk-keys) begin: only isolated plugin panels opt in to standalone plugin chords.
+  pluginPanel?: boolean
+  // FORK(desk-keys) end
   /** Resolves the zoom target id for a non-browser-page guest that still owns page zoom. */
   pageZoomId?: () => string | null
 }): () => void {
@@ -52,6 +55,9 @@ export function setupGuestShortcutForwarding(args: {
     resolveWorktreeId,
     resolveWorkspaceId,
     browserPage,
+    // FORK(desk-keys) begin: carry the trusted guest kind to input dispatch.
+    pluginPanel,
+    // FORK(desk-keys) end
     pageZoomId
   } = args
   const floatingWorkspaceShortcutsActive = (): boolean =>
@@ -82,6 +88,9 @@ export function setupGuestShortcutForwarding(args: {
       })
     },
     browserPage,
+    // FORK(desk-keys) begin: carry the trusted guest kind to input dispatch.
+    pluginPanel,
+    // FORK(desk-keys) end
     ownsPageZoom: Boolean(pageZoomId)
   })
   const fixedContext =

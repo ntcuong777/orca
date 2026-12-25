@@ -260,3 +260,121 @@ describe('forwardGuestShortcutInput plugin keys', () => {
     expect(press('l')).toEqual(['ui:focusBrowserAddressBar'])
   })
 })
+
+// FORK(desk-keys) begin: only isolated panels can claim standalone approved plugin chords.
+describe('standalone plugin chords in guest input', () => {
+  afterEach(() => setPluginChordCommands(() => []))
+
+  it.each([
+    {
+      name: 'isolated panel',
+      panel: true,
+      registered: true,
+      composing: false,
+      alt: mod,
+      repeat: false,
+      expected: [true, true]
+    },
+    {
+      name: 'browser page',
+      panel: false,
+      registered: true,
+      composing: false,
+      alt: mod,
+      repeat: false,
+      expected: [false, false]
+    },
+    {
+      name: 'command withdrawn',
+      panel: true,
+      registered: false,
+      composing: false,
+      alt: mod,
+      repeat: false,
+      expected: [false, false]
+    },
+    {
+      name: 'composing',
+      panel: true,
+      registered: true,
+      composing: true,
+      alt: mod,
+      repeat: false,
+      expected: [false, false]
+    },
+    {
+      name: 'held key',
+      panel: true,
+      registered: true,
+      composing: false,
+      alt: mod,
+      repeat: true,
+      expected: [true, false]
+    },
+    ...(!mod
+      ? [
+          {
+            name: 'possible AltGr',
+            panel: true,
+            registered: true,
+            composing: false,
+            alt: true,
+            repeat: false,
+            expected: [false, false]
+          }
+        ]
+      : [])
+  ])('handles $name', ({ panel, registered, composing, alt, repeat, expected }) => {
+    setPluginChordCommands(() =>
+      registered
+        ? [
+            {
+              pluginKey: 'local.sample',
+              id: 'go',
+              title: 'Go',
+              context: 'global',
+              handler: { type: 'worker' },
+              keybindings: [
+                { key: 'Mod+Alt+J', when: 'global' },
+                { key: 'Mod+Shift+F10', when: 'global' }
+              ]
+            }
+          ]
+        : []
+    )
+    let prevented = false
+    let sent = false
+    const renderer = {
+      send: (channel: string) => {
+        sent = channel === 'ui:browserPageTabShortcut'
+      }
+    }
+    forwardGuestShortcutInput(
+      {
+        browserTabId: 'guest-1',
+        browserPage: !panel,
+        pluginPanel: panel,
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only send() is used.
+        resolveRenderer: () => renderer as unknown as Electron.WebContents,
+        forwardBrowserPageZoom: () => {}
+      },
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only preventDefault() is used.
+      {
+        preventDefault: () => {
+          prevented = true
+        }
+      } as unknown as Electron.Event,
+      {
+        ...makeModLInput(),
+        alt,
+        key: alt ? 'j' : 'F10',
+        code: alt ? 'KeyJ' : 'F10',
+        shift: !alt,
+        isComposing: composing,
+        isAutoRepeat: repeat
+      }
+    )
+    expect([prevented, sent]).toEqual(expected)
+  })
+})
+// FORK(desk-keys) end

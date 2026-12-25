@@ -40,6 +40,9 @@ export function installPluginFrameGuestPolicies(
     resolveRenderer: () => (host.isDestroyed() ? null : host),
     getKeybindings,
     getFloatingWorkspaceShortcutsActive,
+    // FORK(desk-keys) begin: allow approved standalone chords from isolated plugin panels.
+    pluginPanel: true,
+    // FORK(desk-keys) end
     browserPage: false
   })
   guest.once('destroyed', stopShortcuts)

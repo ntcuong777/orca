@@ -30,7 +30,9 @@ export function livePluginChordCommands(
 
 /** Hands a key a live plugin binds back to the renderer in place of Orca's action; returns whether it did. */
 export function claimChordForPlugin(args: {
-  action: WindowShortcutAction
+  // FORK(desk-keys) begin: panels can claim a chord with no built-in action.
+  action: WindowShortcutAction | null
+  // FORK(desk-keys) end
   input: TextShortcutInput
   keybindings: KeybindingOverrides | undefined
   matchOptions: KeybindingMatchOptions
@@ -39,10 +41,16 @@ export function claimChordForPlugin(args: {
 }): boolean {
   const { action, input, keybindings, matchOptions, isAutoRepeat, target } = args
   // Why: main does not know the active workspace, so only global commands are sure to run; on a punctuation key any plugin chord outranks the index jump.
-  const includeWorkspaceCommands = isPunctuationIndexJump(action, input, process.platform)
+  // FORK(desk-keys) begin: only an existing punctuation action can carry a workspace command.
+  const includeWorkspaceCommands =
+    action !== null && isPunctuationIndexJump(action, input, process.platform)
+  // FORK(desk-keys) end
   // Why: Force Reload must not need the renderer.
   if (
-    action.type === 'forceReload' ||
+    // FORK(desk-keys) begin: leave input with a guest whose renderer has closed.
+    (action === null && !target) ||
+    action?.type === 'forceReload' ||
+    // FORK(desk-keys) end
     textInputOwnsComposition(input) ||
     !readCommands().some(
       (command) =>

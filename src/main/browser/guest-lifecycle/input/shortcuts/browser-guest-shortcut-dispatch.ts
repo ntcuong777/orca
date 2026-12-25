@@ -16,6 +16,9 @@ import {
   matchesGuestReboundWorktreeChord
 } from './browser-guest-tab-shortcut'
 import {
+  // FORK(desk-keys) begin: preserve native editing chords in panel guests.
+  nativeChatPromptClaimsShortcut,
+  // FORK(desk-keys) end
   shortcutProducesText,
   textInputOwnsComposition
 } from '../../../../../shared/keybindings/text-input-shortcut-policy'
@@ -44,6 +47,9 @@ export type GuestShortcutForwardContext = {
   /** False for plugin frames: no address bar, history, find or page zoom, so zoom and the
    *  right sidebar chord go to Orca, and Close closes the active tab rather than a browser source. */
   browserPage?: boolean
+  // FORK(desk-keys) begin: only isolated plugin panels can claim standalone chords.
+  pluginPanel?: boolean
+  // FORK(desk-keys) end
   /** True for non-browser-page guests that still zoom themselves (e.g., workspace-doc previews). */
   ownsPageZoom?: boolean
 }
@@ -113,11 +119,22 @@ export function forwardGuestShortcutInput(
     })()
   // Why: a key Orca takes from the page as its own action runs a plugin bound to it instead, as in Orca's
   // own UI; keys the page keeps (its zoom, address bar and browser chords, undelivered dictation) stay.
+  // FORK(desk-keys) begin: let isolated panels replay approved app chords that have no built-in.
+  const panelClaimsStandaloneChord =
+    ctx.pluginPanel === true &&
+    !page &&
+    hasModifier(input, primaryModifier) &&
+    !nativeChatPromptClaimsShortcut(input, process.platform)
+  // FORK(desk-keys) end
   if (
-    action !== null &&
-    (action.type !== 'dictationKeyDown' || forwardsDictation) &&
-    !(action.type === 'zoom' && (page || ctx.ownsPageZoom)) &&
-    !(page && action.type === 'toggleRightSidebar') &&
+    // FORK(desk-keys) begin: opt in only from plugin panel policy.
+    (action !== null || panelClaimsStandaloneChord) &&
+    // FORK(desk-keys) end
+    // FORK(desk-keys) begin: standalone chords have no built-in action to defer to.
+    (action?.type !== 'dictationKeyDown' || forwardsDictation) &&
+    !(action?.type === 'zoom' && (page || ctx.ownsPageZoom)) &&
+    !(page && action?.type === 'toggleRightSidebar') &&
+    // FORK(desk-keys) end
     matchPageChord() === null &&
     !mayBeAltGraph &&
     claimChordForPlugin({

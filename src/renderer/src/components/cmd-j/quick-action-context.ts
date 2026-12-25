@@ -23,6 +23,9 @@ export type CmdJUnavailableReason =
   | 'ssh-disconnected'
   | 'no-active-group'
   | 'no-active-chat'
+  // FORK(desk-keys) begin: the panel command needs a visible panel.
+  | 'no-visible-plugin-panel'
+  // FORK(desk-keys) end
   | 'client-action-unsupported'
 
 export type CmdJQuickActionAvailability =
@@ -249,6 +252,14 @@ export function getUnavailableQuickActionMessage(
         'Can’t run “{{action}}” — no movable chat is active.',
         options
       )
+    // FORK(desk-keys) begin: explain why toggling panel size is unavailable.
+    case 'no-visible-plugin-panel':
+      return translate(
+        'auto.components.cmdJ.quickActionUnavailable.noVisiblePluginPanel',
+        'Open a plugin panel first.',
+        options
+      )
+    // FORK(desk-keys) end
     case 'client-action-unsupported':
       return translate(
         'auto.components.cmdJ.quickActionUnavailable.clientUnsupported',
