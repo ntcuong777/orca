@@ -85,6 +85,11 @@ export function isVisibleOverlay(element: Element, options?: VisibleOverlayOptio
 /** A modal covers the window, so workspace commands would act on tabs hidden behind it. Backdrops
  *  portal to body or to a pane's container on it (native chat); one in a hidden pane does not count. */
 export function isModalBackdropShown(): boolean {
+  // FORK(plugin-transient-panel) begin: the native modal does not have a DOM backdrop
+  if (document.body.hasAttribute('data-transient-plugin-panel-open')) {
+    return true
+  }
+  // FORK(plugin-transient-panel) end
   // Why: read only body-level layers; a document-wide selector scan costs ms on a large DOM.
   for (const layer of document.body.children) {
     const backdrops = layer.hasAttribute('data-activity-portal-container')

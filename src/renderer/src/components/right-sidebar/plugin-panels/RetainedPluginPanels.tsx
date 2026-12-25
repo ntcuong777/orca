@@ -1,18 +1,6 @@
-import React, {
-  Suspense,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState
-} from 'react'
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { usePluginPanels } from '@/store/plugins/catalog/plugin-contribution-catalog'
-import {
-  moveFocusOutOfPluginFrames,
-  refuseFocusWhile
-} from '../../plugins/frames/plugin-frame-focus'
 import {
   evictHiddenPluginPanel,
   nextPluginPanelRetentionExpiry,
@@ -22,21 +10,15 @@ import {
   type PluginPanelRetention
 } from './plugin-panel-retention'
 
+// FORK(plugin-transient-panel) begin: promote the existing slot without detaching its guest
+import { TransientPluginPanelSlot } from '../../plugins/transient-panel/TransientPluginPanelSlot'
+import { useTransientPluginPanel } from '../../plugins/transient-panel/transient-plugin-panel'
+// FORK(plugin-transient-panel) end
+
 const PluginPanel = lazy(() => import('./PluginPanel'))
 
 // Why monotonic: a wall clock stepped back would keep a hidden panel past its time-to-live.
 const monotonicNow = (): number => performance.now()
-
-/** Hides in place: Electron destroys a `<webview>` guest whose element is moved or detached. */
-function setSlotHidden(slot: HTMLElement, hidden: boolean): void {
-  slot.style.display = hidden ? 'none' : ''
-  slot.inert = hidden
-  if (hidden) {
-    slot.setAttribute('aria-hidden', 'true')
-  } else {
-    slot.removeAttribute('aria-hidden')
-  }
-}
 
 type PluginPanelSlotProps = {
   tabKey: string
@@ -45,38 +27,22 @@ type PluginPanelSlotProps = {
 }
 
 function PluginPanelSlot({ tabKey, visible, onEvict }: PluginPanelSlotProps): React.JSX.Element {
-  const slotRef = useRef<HTMLDivElement | null>(null)
-  const visibleRef = useRef(visible)
-  // Why layout and imperative: focus must leave the frame before it hides, all before paint.
-  useLayoutEffect(() => {
-    visibleRef.current = visible
-    const slot = slotRef.current
-    if (!slot) {
-      return
-    }
-    if (!visible) {
-      moveFocusOutOfPluginFrames(slot)
-    }
-    setSlotHidden(slot, !visible)
-  }, [visible])
-  useEffect(() => {
-    const slot = slotRef.current
-    return slot ? refuseFocusWhile(slot, () => !visibleRef.current) : undefined
-  }, [])
+  // FORK(plugin-transient-panel) begin
+  const promoted = useTransientPluginPanel(
+    (state) => state.panel?.host === 'sidebar' && state.panel.tabKey === tabKey
+  )
+  const slotVisible = visible || promoted
+  // FORK(plugin-transient-panel) end
   const evict = useCallback(() => onEvict(tabKey), [onEvict, tabKey])
   return (
-    <div
-      ref={slotRef}
-      className="flex min-h-0 flex-1 flex-col overflow-hidden"
-      // Bot panel rows open their hover cards outside this rect's left edge, covering nothing in it.
-      data-right-sidebar-panel={visible ? '' : undefined}
-      // `orca plugin shot` captures exactly this rect, so only the shown panel carries it.
-      data-plugin-panel-surface={visible ? tabKey : undefined}
-    >
+    // FORK(plugin-transient-panel) begin: the mounted guest stays inside the same dialog node
+    // was: the local div handled sidebar visibility, focus and capture attributes
+    <TransientPluginPanelSlot tabKey={tabKey} sidebarVisible={visible}>
       <Suspense fallback={null}>
-        <PluginPanel tabKey={tabKey} visible={visible} onEvict={evict} />
+        <PluginPanel tabKey={tabKey} visible={slotVisible} onEvict={evict} />
       </Suspense>
-    </div>
+    </TransientPluginPanelSlot>
+    // FORK(plugin-transient-panel) end
   )
 }
 
@@ -104,19 +70,34 @@ export function RetainedPluginPanels({
     return (tabKey: string): boolean => keys.has(tabKey)
   }, [panels])
   const [retention, setRetention] = useState<PluginPanelRetention>(NO_RETAINED_PLUGIN_PANELS)
+  // FORK(plugin-transient-panel) begin: expiry must not move the active guest
+  const transient = useTransientPluginPanel((state) => state.panel)
+  const promotedTab = transient?.host === 'sidebar' ? transient.tabKey : null
+  // FORK(plugin-transient-panel) end
   // Bumped each time the expiry timer fires, so the timer always rearms for whatever is left.
   const [expiryChecks, setExpiryChecks] = useState(0)
 
   // Why layout: a newly hidden panel must be stamped (and the cap applied) before paint.
   useLayoutEffect(() => {
+    // FORK(plugin-transient-panel) begin
+    if (promotedTab !== null) {
+      return
+    }
+    // FORK(plugin-transient-panel) end
     setRetention((previous) =>
       reconcilePluginPanelRetention(previous, { shown: shownTabKey, retainable, now: now() })
     )
-  }, [now, retainable, shownTabKey])
+    // FORK(plugin-transient-panel) begin
+    // was: [now, retainable, shownTabKey]
+  }, [now, promotedTab, retainable, shownTabKey])
+  // FORK(plugin-transient-panel) end
 
   useEffect(() => {
     const expiresAt = nextPluginPanelRetentionExpiry(retention)
-    if (expiresAt === null) {
+    // FORK(plugin-transient-panel) begin
+    // was: if (expiresAt === null) {
+    if (promotedTab !== null || expiresAt === null) {
+      // FORK(plugin-transient-panel) end
       return
     }
     const timer = setTimeout(
@@ -130,7 +111,10 @@ export function RetainedPluginPanels({
       Math.max(0, expiresAt - now())
     )
     return () => clearTimeout(timer)
-  }, [expiryChecks, now, retainable, retention, shownTabKey])
+    // FORK(plugin-transient-panel) begin
+    // was: [expiryChecks, now, retainable, retention, shownTabKey]
+  }, [expiryChecks, now, promotedTab, retainable, retention, shownTabKey])
+  // FORK(plugin-transient-panel) end
 
   const onEvict = useCallback(
     (tabKey: string) => setRetention((previous) => evictHiddenPluginPanel(previous, tabKey)),
@@ -145,12 +129,19 @@ export function RetainedPluginPanels({
   if (shownTabKey !== null && !slots.includes(shownTabKey)) {
     slots.push(shownTabKey)
   }
-  if (slots.length === 0) {
+  // FORK(plugin-transient-panel) begin: keep the promoted slot and defer a duplicate
+  const renderedSlots =
+    transient?.host === 'root' ? slots.filter((tabKey) => tabKey !== transient.tabKey) : slots
+  if (transient?.host === 'sidebar' && !renderedSlots.includes(transient.tabKey)) {
+    renderedSlots.push(transient.tabKey)
+  }
+  // was: slots.length and slots.map
+  if (renderedSlots.length === 0) {
     return null
   }
   return (
     <>
-      {slots.map((tabKey) => (
+      {renderedSlots.map((tabKey) => (
         <PluginPanelSlot
           key={tabKey}
           tabKey={tabKey}
@@ -160,4 +151,5 @@ export function RetainedPluginPanels({
       ))}
     </>
   )
+  // FORK(plugin-transient-panel) end
 }

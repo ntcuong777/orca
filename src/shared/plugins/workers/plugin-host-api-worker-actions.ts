@@ -10,6 +10,10 @@ import { PLUGIN_PROJECT_VISIBILITY_API } from './plugin-host-api-project-visibil
 import { PLUGIN_LOOKING_AT_API } from './plugin-host-api-looking-at'
 // FORK(desk-hooks) end
 
+// FORK(plugin-transient-panel) begin: workers can present their own panel
+import { PLUGIN_TRANSIENT_PANEL_API } from './plugin-host-api-transient-panel'
+// FORK(plugin-transient-panel) end
+
 /** Worker-only methods that act on Orca: its status bar, projects, workspaces, terminals, agents,
  *  agent session history and automations. Spread into PLUGIN_HOST_API. */
 export const PLUGIN_WORKER_ACTIONS_API = {
@@ -23,5 +27,8 @@ export const PLUGIN_WORKER_ACTIONS_API = {
   // FORK(desk-hooks) begin: chat.reveal, chat.send and context.readLookingAt
   ...PLUGIN_LOOKING_AT_API,
   // FORK(desk-hooks) end
+  // FORK(plugin-transient-panel) begin
+  ...PLUGIN_TRANSIENT_PANEL_API,
+  // FORK(plugin-transient-panel) end
   ...PLUGIN_AGENT_HISTORY_API
 }

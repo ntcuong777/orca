@@ -165,3 +165,14 @@ custom executable commands. Without a model, the existing launch path applies.
 
 Marked files: plugin host workspace method schema and bindings, launch option catalog, terminal launch command builder,
 startup-query planner, and their tests. The Hermes catalog file owns the model ID grammar and CLI flag mapping.
+
+## plugin-transient-panel
+
+An approved worker can call `panel.showTransient` or `panel.dismissTransient` with its own
+declared `panelId`. The desktop presents one popup per window. It promotes an already mounted
+panel in place, or mounts it once at the app root. Dismissing returns focus to the prior control
+if it is still mounted. A panel can use its existing worker request bridge to dismiss itself.
+
+Own files: `plugin-host-api-transient-panel.ts`, `plugin-host-transient-panel-bindings.ts`
+and its test, and `components/plugins/transient-panel/`. Integration points are marked
+`FORK(plugin-transient-panel)`.

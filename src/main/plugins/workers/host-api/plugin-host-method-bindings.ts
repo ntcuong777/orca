@@ -34,6 +34,9 @@ import { PLUGIN_AGENT_HISTORY_HANDLERS } from './plugin-host-agent-history-bindi
 import type { AutomationPauseSettingsStore } from '../../../automations/automation-pause'
 // FORK(desk-hooks) end
 // FORK(desk-hooks) begin: chat.reveal, chat.send and context.readLookingAt
+// FORK(plugin-transient-panel) begin: workers can present their own panel
+import { PLUGIN_TRANSIENT_PANEL_HANDLERS } from './plugin-host-transient-panel-bindings'
+// FORK(plugin-transient-panel) end
 import { PLUGIN_LOOKING_AT_HANDLERS } from './plugin-host-looking-at-bindings'
 // FORK(desk-hooks) end
 import { PLUGIN_PROJECT_VISIBILITY_HANDLERS } from './plugin-host-project-visibility-binding'
@@ -289,6 +292,9 @@ const HANDLERS: Record<PluginHostMethodName, BoundPluginHostMethod> = {
   ...PLUGIN_WORKSPACE_CREATE_HANDLERS,
   ...PLUGIN_AUTOMATION_HANDLERS,
   // FORK(desk-hooks) begin: chat.reveal, chat.send and context.readLookingAt
+  // FORK(plugin-transient-panel) begin
+  ...PLUGIN_TRANSIENT_PANEL_HANDLERS,
+  // FORK(plugin-transient-panel) end
   ...PLUGIN_LOOKING_AT_HANDLERS,
   // FORK(desk-hooks) end
   ...PLUGIN_AGENT_HISTORY_HANDLERS

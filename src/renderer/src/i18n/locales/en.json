@@ -22851,6 +22851,9 @@
           "sortName": "Name",
           "showMore": "Show more · {{value0}} left",
           "showEverything": "All plugins"
+        },
+        "TransientPluginPanelSlot": {
+          "close": "Close"
         }
       },
       "agent-workspace-trust-decision": {

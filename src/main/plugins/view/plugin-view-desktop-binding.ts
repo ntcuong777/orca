@@ -2,7 +2,14 @@ import { app, nativeImage, type BrowserWindow } from 'electron'
 import { posix, win32 } from 'node:path'
 import { relativePathInsideRoot } from '../../../shared/file-access/cross-platform-path'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { appWindowByKey, isAppWindowRendererCrashed } from '../../window/app-window-registry'
+// FORK(plugin-transient-panel) begin: route to the active full-trust Orca window
+// was: appWindowByKey, isAppWindowRendererCrashed
+import {
+  appWindowByKey,
+  focusedFullWindow,
+  isAppWindowRendererCrashed
+} from '../../window/app-window-registry'
+// FORK(plugin-transient-panel) end
 import { safelyRevealWindow } from '../../window/activation/focus-existing-window'
 import { MAIN_WINDOW_KEY } from '../../../shared/window-ownership/window-claims'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
@@ -43,6 +50,15 @@ export function bindPluginDesktopViews(
     return entry.window.webContents
   }
   setPluginHostRendererRequest(async (body) => {
+    // FORK(plugin-transient-panel) begin
+    if (body.kind === 'show-transient-panel' || body.kind === 'dismiss-transient-panel') {
+      const window = focusedFullWindow()
+      if (!window || isAppWindowRendererCrashed(window)) {
+        throw new Error('Orca cannot reach the active desktop window.')
+      }
+      return requestPluginViewFromRenderer(window.window.webContents, body, HOST_ACTION_TIMEOUT_MS)
+    }
+    // FORK(plugin-transient-panel) end
     let key: string = MAIN_WINDOW_KEY
     if (ownership.hasNonMainOwners()) {
       if (body.kind === 'open-folder-workspace') {

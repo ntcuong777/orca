@@ -17,6 +17,9 @@ import { UnreadDockBadgeSync } from './attention/unread/UnreadDockBadgeSync'
 import { supportsUnreadIconBadge } from './app-shell/platform/unread-icon-badge-support'
 import { isWebClientLocation } from './app-shell/platform/web-client-location'
 import { AppBackgroundServices } from './app-shell/AppBackgroundServices'
+// FORK(plugin-transient-panel) begin
+import { TransientPluginPanelHost } from './components/plugins/transient-panel/TransientPluginPanelSlot'
+// FORK(plugin-transient-panel) end
 import { AppRootSurfaces } from './app-shell/AppRootSurfaces'
 import { AppWorkspaceShell } from './app-shell/AppWorkspaceShell'
 import { CollapsedSidebarHeaderWidthContext } from './app-shell/chrome/CollapsedSidebarHeaderSpacer'
@@ -206,6 +209,9 @@ function App(): React.JSX.Element {
                   floatingWorkspace={floatingWorkspace}
                   onboardingGate={onboardingGate}
                 />
+                {/* FORK(plugin-transient-panel) begin */}
+                {desktop && <TransientPluginPanelHost />}
+                {/* FORK(plugin-transient-panel) end */}
                 {desktop && <BrowserWebAuthnAccountDialog />}
                 {desktop && <BrowserExtensionInstallDialog />}
               </LinkRoutingPreferenceDialogProvider>

@@ -7,6 +7,10 @@ import { PLUGIN_PANEL_RETAIN_HIDDEN_TTL_MS } from './plugin-panel-retention'
 import type { PluginHostListEntry } from '../../../../../shared/plugins/plugin-list-entry'
 import { usePluginPanelsStore } from '@/store/plugins/catalog/plugin-contribution-catalog'
 import { acquireWebviewsDragPassthrough } from '../../browser-pane/host-guest/drag/webview-drag-passthrough'
+// FORK(plugin-transient-panel) begin
+import { TransientPluginPanelHost } from '../../plugins/transient-panel/TransientPluginPanelSlot'
+import { handleTransientPluginPanelRequest } from '../../plugins/transient-panel/plugin-transient-panel-view-request'
+// FORK(plugin-transient-panel) end
 import { RetainedPluginPanels } from './RetainedPluginPanels'
 
 const KEPT = 'plugin:samples.kept/panel'
@@ -146,6 +150,49 @@ function frameOf(container: HTMLElement, tabKey: string): HTMLElement {
 /** The slot wrapping a panel's frame. */
 const slotOf = (container: HTMLElement, tabKey: string): HTMLElement | null =>
   webviewOf(container, tabKey)?.parentElement ?? null
+
+// FORK(plugin-transient-panel) begin
+it('uses a single guest when its panel is requested in the sidebar and over the app', async () => {
+  const tree = (shown: string | null) => (
+    <>
+      <TransientPluginPanelHost />
+      <RetainedPluginPanels shownTabKey={shown} />
+    </>
+  )
+  const view = render(tree(null))
+  function request(kind: 'show-transient-panel' | 'dismiss-transient-panel') {
+    act(() => {
+      expect(
+        handleTransientPluginPanelRequest({
+          kind,
+          requestId: 'test',
+          pluginKey: 'samples.kept',
+          panelId: 'panel'
+        }).ok
+      ).toBe(true)
+    })
+  }
+
+  request('show-transient-panel')
+  await settle()
+  const transientGuest = frameOf(view.container, KEPT)
+  view.rerender(tree(KEPT))
+  await settle()
+  expect(frameOf(view.container, KEPT)).toBe(transientGuest)
+  expect(readPanelEntry).toHaveBeenCalledTimes(1)
+
+  request('dismiss-transient-panel')
+  await settle()
+  const sidebarGuest = frameOf(view.container, KEPT)
+  expect(transientGuest.isConnected).toBe(false)
+
+  request('show-transient-panel')
+  expect(frameOf(view.container, KEPT)).toBe(sidebarGuest)
+  expect(readPanelEntry).toHaveBeenCalledTimes(2)
+  request('dismiss-transient-panel')
+  expect(frameOf(view.container, KEPT)).toBe(sidebarGuest)
+})
+// FORK(plugin-transient-panel) end
 
 describe('RetainedPluginPanels', () => {
   it('renders nothing while no plugin panel is shown or kept', () => {

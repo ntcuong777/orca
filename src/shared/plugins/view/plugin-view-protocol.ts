@@ -15,6 +15,10 @@ import type {
 } from '../workers/plugin-host-api-looking-at'
 // FORK(desk-hooks) end
 
+// FORK(plugin-transient-panel) begin
+import type { PluginTransientPanelRequest } from '../workers/plugin-host-api-transient-panel'
+// FORK(plugin-transient-panel) end
+
 export const PLUGIN_VIEW_REQUEST_CHANNEL = 'plugins:viewRequest'
 export const PLUGIN_VIEW_REPLY_CHANNEL = 'plugins:viewReply'
 /** A consented http(s) URL from a click on a plugin's Link or Markdown link control, for the
@@ -92,6 +96,9 @@ export type PluginViewRequestBody =
   | { kind: 'run-action'; action: PluginCommandAliasActionId }
   /** A plugin worker's `workspace.open` of a folder workspace, which the runtime cannot activate. */
   | { kind: 'open-folder-workspace'; folderWorkspaceId: string }
+  // FORK(plugin-transient-panel) begin
+  | PluginTransientPanelRequest
+  // FORK(plugin-transient-panel) end
   // FORK(desk-hooks) begin: chat.reveal and context.readLookingAt
   | PluginChatViewRequestBody
 // FORK(desk-hooks) end

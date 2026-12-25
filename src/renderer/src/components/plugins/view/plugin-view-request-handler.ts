@@ -46,6 +46,10 @@ import {
 import { readLookingAt, revealChat } from './plugin-view-looking-at'
 // FORK(desk-hooks) end
 
+// FORK(plugin-transient-panel) begin
+import { handleTransientPluginPanelRequest } from '../transient-panel/plugin-transient-panel-view-request'
+// FORK(plugin-transient-panel) end
+
 type Failure = Extract<PluginViewReply, { ok: false }>
 
 const fail = (requestId: string, code: string, message: string): Failure => ({
@@ -233,6 +237,11 @@ export async function handlePluginViewRequest(
 ): Promise<PluginViewReply> {
   try {
     switch (request.kind) {
+      // FORK(plugin-transient-panel) begin
+      case 'show-transient-panel':
+      case 'dismiss-transient-panel':
+        return handleTransientPluginPanelRequest(request)
+      // FORK(plugin-transient-panel) end
       case 'open-panel':
         return await openPanel(request)
       case 'open-editor':
