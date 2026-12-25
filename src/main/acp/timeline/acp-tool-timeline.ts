@@ -189,8 +189,7 @@ export class AcpToolTimeline {
     if (state === 'running' && retain) {
       // FORK(prompt-whole-command) begin: a prompt must show what the agent sent, not a rewrite
       // was: this.whole.set(update.toolCallId, { input, output })
-      const sent =
-        raw.rawInput === undefined || update.rawInput === undefined ? held?.sent : raw.rawInput
+      const sent = update.rawInput === undefined ? held?.sent : (raw.rawInput ?? held?.sent)
       this.whole.set(update.toolCallId, { input, output, sent })
       // FORK(prompt-whole-command) end
     } else {
