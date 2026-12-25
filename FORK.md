@@ -213,9 +213,12 @@ longer stands in for the command. Plugin workers read waiting prompts with the p
 | `claude-structured-prompt-items.ts`, `codex-structured-prompt-items.ts` | the call; Codex reason apart                  |
 | `codex-structured-journal-items.ts`                                     | a cut announced command carries its real size |
 | `plugin-host-api-looking-at.ts`, `plugin-host-looking-at-bindings.ts`   | adds `chat.readPrompts`                       |
+| `acp-tool-timeline.ts`                                                  | keeps a running call's arguments as sent      |
+| `codex-file-change-approval-detail.ts`                                  | says how many changes its text leaves out     |
 
 Own files: `agent-session-journal-prompt-facts.ts`, `journal-prompt-agent-words.ts`,
-`codex-prompt-facts.ts`, `acp-announced-prompt-input.ts`, `plugin-host-api-chat-prompts.ts`,
+`codex-prompt-facts.ts`, `codex-dropped-changes.ts`, `acp-announced-prompt-input.ts`,
+`acp-plan-prompt-input.ts`, `plugin-host-api-chat-prompts.ts`,
 `plugin-host-chat-prompts-binding.ts` and their tests (`acp-permission-prompt-facts.test.ts`, `journal-prompt-cuts.test.ts`,
 `journal-prompt-agent-words.test.ts`, `plugin-host-chat-prompts-binding.test.ts`,
 `claude-prompt-facts.test.ts`, `codex-prompt-announced-input.test.ts`, `codex-question-cuts.test.ts`).

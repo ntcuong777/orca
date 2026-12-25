@@ -8,6 +8,7 @@ import {
   CODEX_FILE_CHANGE_APPROVAL_METHOD,
   CODEX_MCP_ELICITATION_METHOD
 } from './codex-prompt-registry'
+import { codexDroppedChangesCut } from './codex-dropped-changes'
 import { journalMarkedTextCut } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
 
 function readParams(params: unknown): Record<string, unknown> {
@@ -59,7 +60,10 @@ export function codexPromptCall(input: {
     ? [whole.changes]
     : [whole.command, whole.changes, whole.grantRoot, whole.networkApprovalContext]
   const known = named.some((value) => promptInputJson(value) !== null)
-  const cut = announced === null ? null : journalMarkedTextCut('toolCall.inputJson', announced)
+  const cut =
+    announced === null
+      ? null
+      : (codexDroppedChangesCut(announced) ?? journalMarkedTextCut('toolCall.inputJson', announced))
   return {
     toolCall: { ...identified, inputJson: known ? promptInputJson(whole) : null },
     ...(cut ? { cuts: [cut] } : {})

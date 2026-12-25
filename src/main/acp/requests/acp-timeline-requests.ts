@@ -39,6 +39,7 @@ import {
   journalMarkedTextCut
 } from '../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
 import { withAnnouncedPromptInput } from './acp-announced-prompt-input'
+import { withPlanPromptInput } from './acp-plan-prompt-input'
 // FORK(prompt-whole-command) end
 
 /** `call` reads the running call the request names; it and `dialect` fill in a request with no title. */
@@ -278,9 +279,8 @@ export function translateAcpRequest(
         : acpFormElicitationPresentation(params)
       : undefined)
   // FORK(prompt-whole-command) begin: goose, Hermes and Kimi requests read no announced call
-  const presentation = withAnnouncedPromptInput(
-    shown,
-    () => runningCall(options.tools, callId)?.input
+  const presentation = withPlanPromptInput(
+    withAnnouncedPromptInput(shown, () => (callId ? options.tools.sentInput(callId) : undefined))
   )
   // FORK(prompt-whole-command) end
   if (!presentation) {

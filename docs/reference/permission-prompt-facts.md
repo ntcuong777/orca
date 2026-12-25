@@ -78,12 +78,20 @@ When `toolCall.inputJson` did not come whole from the request:
 - Codex may leave the command or the changes to the item it announced. Orca keeps 64 KiB of that
   text. When it was longer, `cuts` names `toolCall.inputJson` and `detail`, counted in bytes of the
   announced text, and the text ends with Orca's `output truncated` mark.
-- An ACP request may leave the input to the call it names. When Orca kept only a preview of that
-  call's input, `inputJson` is the preview and the cut counts the whole input. `detail` can be drawn
-  from the same preview, so its own `total` is not the input's size.
-- That announced ACP input is as Orca reads it, not always as sent: for Antigravity only the command
-  and folder of a command call, for Cline the commands joined, for Hermes a command or path rebuilt
-  from the call's text. No cut marks this.
+- A Codex change without a path is left out of that text. The text then opens with a line that says
+  how many, and `cuts` names `toolCall.inputJson`, counted in `entries`.
+- The announced changes are the current ones: Codex sends `item/fileChange/patchUpdated` only while
+  the patch text still streams, before it announces the change and asks. This is read from the source
+  of `codex` `rust-v0.179.0` (`core/src/tools/handlers/apply_patch.rs`, `core/src/session/turn.rs`),
+  not from a protocol promise.
+- An ACP request may leave the input to the call it names. `inputJson` is then the arguments as the
+  agent sent them with that call, not Orca's rewrite of them for its rows. `detail` can still show
+  that rewrite, which may hold less.
+- When the agent sent no arguments, `inputJson` is `null`. Hermes sends none with its calls: the
+  command or path on an Orca row is read from the call's text.
+- CodeBuddy attaches a plan beside the arguments. Orca adds it to `inputJson` as `plan` and
+  `planFilePath`, the keys Claude's plan has. When the plan was cut, or cannot be added (the input is
+  not an object, or holds another `plan`), `cuts` names `toolCall.inputJson`.
 
 `unread` in the plugin answer names the waiting chats that could not be read. They still wait.
 

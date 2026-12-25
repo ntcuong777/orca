@@ -86,6 +86,17 @@ it('says that long announced changes were cut from the input too', () => {
   )
 })
 
+it('says that a change without a path is left out of the announced changes', () => {
+  const changes = [
+    { path: '/w/a', kind: { type: 'add' }, diff: '+a' },
+    { kind: { type: 'add' }, diff: '+unnamed' }
+  ]
+  const body = asked('item/fileChange/requestApproval', { type: 'fileChange', changes })
+  expect(body.toolCall?.inputJson).not.toContain('+unnamed')
+  expect(body.cuts).toEqual([{ field: 'toolCall.inputJson', unit: 'entries', kept: 1, total: 2 }])
+  expect(body.detail).toContain('1 of 2 changes')
+})
+
 it('gives no input for a file change whose changes are unknown, and still shows the root', () => {
   const body = fileChange(null, { grantRoot: '/srv/data' })
   expect(body.toolCall).toEqual({ id: 'i', inputJson: null })
