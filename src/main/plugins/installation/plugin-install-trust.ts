@@ -1,5 +1,4 @@
 import type { PluginInstallSource } from '../../../shared/plugins/installation/plugin-install-lockfile'
-import { isSetupTrustedInstall } from '../../../shared/plugins/installation/plugin-setup-trusted'
 import {
   isOfficialMarketplaceGitSource,
   isOfficialOrganizationGitSource,
@@ -12,8 +11,7 @@ export function pluginInstallTrustError(
   source: PluginInstallSource
 ): string | null {
   if (source.kind === 'bundled') {
-    return source.bundleId === pluginKey &&
-      (hasOfficialPluginPublisher(pluginKey) || isSetupTrustedInstall(pluginKey, source.kind))
+    return source.bundleId === pluginKey && hasOfficialPluginPublisher(pluginKey)
       ? null
       : 'bundled plugins must use the official stablyai publisher'
   }

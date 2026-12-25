@@ -1,6 +1,11 @@
 import type { PluginLockfile } from '../../../shared/plugins/installation/plugin-install-lockfile'
 import type { Store } from '../../persistence/loading-store/store'
 import { isBundledPluginKey } from '../bootstrap/plugin-bundled-bootstrap'
+import { isSetupListedPluginKey } from '../bootstrap/plugin-setup-listed-key'
+import {
+  hasSetupTrustedMark,
+  recordedPluginInstall
+} from '../../../shared/plugins/installation/plugin-setup-trusted'
 import { getPluginsDataDir, getUserPluginsDir } from '../discovery/plugin-discovery'
 import { clearRemovedPluginSettings } from './plugin-removal-settings'
 import type { PluginService } from '../plugin-service'
@@ -47,10 +52,15 @@ export async function uninstallInstalledPlugin(input: {
   if (!canRemoveInstalledPlugin(pluginService, pluginKey, lock)) {
     return false
   }
-  // Why: Orca republishes a copy it ships on the next launch; it must come back off, not on.
+  // Why: Orca republishes a copy it ships, and installs one this computer's setup lists, on the
+  // next launch; either must come back off, not on.
   const { bundledPluginRoot } = pluginService.options
+  const removed = lock.plugins[pluginKey]
   const shipped =
-    bundledPluginRoot !== undefined && (await isBundledPluginKey(bundledPluginRoot, pluginKey))
+    (bundledPluginRoot !== undefined && (await isBundledPluginKey(bundledPluginRoot, pluginKey))) ||
+    // Why the mark alone: keeping off needs no proof of where the folder is.
+    (removed !== undefined && hasSetupTrustedMark(recordedPluginInstall(removed))) ||
+    (await isSetupListedPluginKey(pluginKey))
   await pluginService.removePlugin(pluginKey, () =>
     removeInstalledPlugin({
       pluginsDir,

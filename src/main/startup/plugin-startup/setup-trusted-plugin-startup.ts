@@ -1,11 +1,15 @@
 import { normalizePluginIdList } from '../../../shared/plugins/approval/plugin-consent-state'
-import { isSetupTrustedInstall } from '../../../shared/plugins/installation/plugin-setup-trusted'
+import { splitQualifiedPluginKey } from '../../../shared/plugins/catalog/plugin-marketplace'
+import { LOCAL_PLUGIN_PUBLISHER } from '../../../shared/plugins/installation/plugin-publisher-derivation'
 import type { Store } from '../../persistence/loading-store/store'
-import { approveSetupTrustedPlugins } from '../../plugins/bootstrap/plugin-setup-trusted-approval'
+import type { PluginBundledBootstrapResult } from '../../plugins/bootstrap/plugin-bundled-bootstrap'
+import {
+  approveSetupTrustedPlugins,
+  developmentFolderMayHold
+} from '../../plugins/bootstrap/plugin-setup-trusted-approval'
+import { bootstrapSetupTrustedPlugins } from '../../plugins/bootstrap/plugin-setup-trusted-bootstrap'
 import {
   readSetupTrustedPluginList,
-  type SetupTrustedPlugin,
-  type SetupTrustedPluginList,
   type SetupTrustHost
 } from '../../plugins/bootstrap/plugin-setup-trusted-list'
 import {
@@ -14,32 +18,56 @@ import {
 } from '../../plugins/installation/plugin-team-install-policy'
 import type { PluginService } from '../../plugins/plugin-service'
 
-/** The two steps the bundled bootstrap takes for the plugins this computer's setup trusts. */
-export function createSetupTrustedPluginStartup(input: {
+/**
+ * One pass over the plugins this computer's setup trusts: read the list, install, remove, approve.
+ * The result is null when there is no list to act on.
+ */
+export function createSetupTrustedPluginRun(input: {
   listPath: string
+  userDataPath: string
   store: Store
   pluginService: PluginService
   hostVersion: string
   killListReason: (pluginKey: string) => string | null
+  beforeRetire: (pluginKey: string) => void | Promise<void>
+  afterRetire: (pluginKey: string) => void | Promise<void>
   host?: SetupTrustHost
-}): {
-  readSetupTrustedPlugins: () => Promise<SetupTrustedPluginList>
-  approveSetupTrustedPlugins: (plugins: readonly SetupTrustedPlugin[]) => Promise<void>
-} {
-  const { listPath, store, pluginService, hostVersion, killListReason, host } = input
-  return {
-    readSetupTrustedPlugins: async () => {
-      const list = await readSetupTrustedPluginList(listPath, host)
-      if (list.kind === 'ignored') {
-        console.warn(`[plugins] ignoring ${listPath}: ${list.reason}`)
-      }
-      for (const entry of list.kind === 'read' ? list.refused : []) {
-        console.warn(`[plugins] ignoring ${entry.pluginKey} in ${listPath}: ${entry.reason}`)
-      }
-      return list
-    },
-    approveSetupTrustedPlugins: (plugins) =>
-      approveSetupTrustedPlugins(plugins, {
+}): () => Promise<PluginBundledBootstrapResult | null> {
+  const { listPath, store, pluginService, hostVersion, killListReason } = input
+  return async () => {
+    const list = await readSetupTrustedPluginList(listPath, input.host)
+    if (list.kind === 'ignored') {
+      console.warn(`[plugins] ignoring ${listPath}: ${list.reason}`)
+    }
+    if (list.kind !== 'read') {
+      return null
+    }
+    for (const entry of list.refused) {
+      console.warn(`[plugins] ignoring ${entry.pluginKey} in ${listPath}: ${entry.reason}`)
+    }
+    await pluginService.whenReady()
+    const result = await bootstrapSetupTrustedPlugins({
+      list,
+      userDataPath: input.userDataPath,
+      hostVersion,
+      blockedPluginReason: killListReason,
+      developmentFolderMayHold: (pluginKey) =>
+        developmentFolderMayHold(pluginService.getDiscovered(), pluginKey),
+      beforeRetire: input.beforeRetire,
+      afterRetire: input.afterRetire
+    })
+    for (const failure of result.errors) {
+      console.warn(
+        `[plugins] not installing ${failure.pluginKey} from ${listPath}: ${failure.error}`
+      )
+    }
+    if (result.installed.length > 0 || result.retired.length > 0) {
+      await pluginService.refresh()
+    }
+    const present = new Set([...result.installed, ...result.unchanged])
+    await approveSetupTrustedPlugins(
+      list.plugins.filter((plugin) => present.has(plugin.pluginKey)),
+      {
         store,
         pluginService,
         hostVersion,
@@ -49,14 +77,16 @@ export function createSetupTrustedPluginStartup(input: {
           (teamAllowsMemberPluginSource()
             ? null
             : 'your team allows only plugins from its catalogs')
-      })
+      }
+    )
+    return result
   }
 }
 
-/** A retired setup plugin that was off stays off if a later list brings it back. */
+/** A removed local plugin that was off stays off if a later list brings it back. */
 export function keepsSetupPluginOff(store: Pick<Store, 'getSettings'>, pluginKey: string): boolean {
   return (
-    isSetupTrustedInstall(pluginKey, 'bundled') &&
+    splitQualifiedPluginKey(pluginKey)?.publisher === LOCAL_PLUGIN_PUBLISHER &&
     normalizePluginIdList(store.getSettings().disabledPlugins).includes(pluginKey)
   )
 }

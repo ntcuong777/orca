@@ -296,7 +296,6 @@
     "auto.components.settings.PluginConsentProvenance.bundled",
     "auto.components.settings.PluginConsentProvenance.commit",
     "auto.components.settings.PluginConsentProvenance.community",
-    "auto.components.settings.PluginConsentProvenance.fromSetup",
     "auto.components.settings.PluginConsentProvenance.indexCommit",
     "auto.components.settings.PluginConsentProvenance.local",
     "auto.components.settings.PluginConsentProvenance.localCommit",

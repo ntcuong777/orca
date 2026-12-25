@@ -2,6 +2,10 @@ import { realpath, rm } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { isQualifiedPluginKey } from '../../../shared/plugins/manifest/plugin-manifest'
 import { removePluginLock } from '../../../shared/plugins/installation/plugin-install-lockfile'
+import {
+  isSetupTrustedInstall,
+  recordedPluginInstall
+} from '../../../shared/plugins/installation/plugin-setup-trusted'
 import { readPluginLockfile, writePluginLockfile } from './plugin-install-lockfile-store'
 import { serializePluginMutation } from './plugin-mutation-queue'
 import { assertPluginIsNotRequired } from './plugin-team-install-policy'
@@ -46,9 +50,38 @@ export async function retireBundledPlugin(input: PluginRemovalInput): Promise<bo
   })
 }
 
+/**
+ * Removes a setup-trusted install that left this computer's list; any other source is left alone.
+ * `keepData`: a development folder holds the key, so only the installed copy and its record go.
+ */
+export async function retireSetupTrustedPlugin(
+  input: PluginRemovalInput & { storeDir: string; keepData: boolean }
+): Promise<boolean> {
+  return serializePluginMutation(input.pluginsDir, async () => {
+    if (!isQualifiedPluginKey(input.pluginKey)) {
+      throw new Error(`invalid qualified plugin key: ${input.pluginKey}`)
+    }
+    const entry = (await readPluginLockfile(input.pluginsDir)).plugins[input.pluginKey]
+    if (!entry || !isSetupTrustedInstall(recordedPluginInstall(entry), input.storeDir)) {
+      return false
+    }
+    if (input.keepData) {
+      await removeInstalledCopy(input)
+    } else {
+      await input.beforeRemove?.()
+      await removePluginFiles(input)
+    }
+    return true
+  })
+}
+
 async function removePluginFiles(input: PluginRemovalInput): Promise<void> {
-  await removeResolvedPluginDirectory(input.pluginsDir, input.pluginKey)
   await removeResolvedPluginDirectory(input.pluginsDataDir, input.pluginKey)
+  await removeInstalledCopy(input)
+}
+
+async function removeInstalledCopy(input: PluginRemovalInput): Promise<void> {
+  await removeResolvedPluginDirectory(input.pluginsDir, input.pluginKey)
   await writePluginLockfile(
     input.pluginsDir,
     removePluginLock(await readPluginLockfile(input.pluginsDir), input.pluginKey)

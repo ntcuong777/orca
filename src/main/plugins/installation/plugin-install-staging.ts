@@ -1,4 +1,4 @@
-import { mkdir, realpath, rm } from 'node:fs/promises'
+import { mkdir, realpath } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 import {
   PLUGIN_MANIFEST_FILENAME,
@@ -26,7 +26,7 @@ import { renameWithWindowsRetry } from '../../filesystem/windows-rename-retry'
 import { hashPluginTree } from '../artifacts/plugin-content-hash'
 import { verifyHashAddressedPluginContent } from '../artifacts/plugin-content-integrity'
 import { publishPluginInstall } from './plugin-install-publication'
-import { makePluginFoldersRemovable } from './plugin-removable-folders'
+import { makePluginFoldersRemovable, removePluginTree } from './plugin-removable-folders'
 import { readPluginManifestText } from '../artifacts/plugin-manifest-file'
 import { pluginInstallTrustError } from './plugin-install-trust'
 import { pluginCatalogTakeoverError } from './plugin-catalog-install-guard'
@@ -211,7 +211,7 @@ export async function installStagedPluginTree(input: {
   if (!existing.ok) {
     const stagedVersionDir = `${versionDir}.staging`
     try {
-      await rm(stagedVersionDir, { recursive: true, force: true })
+      await removePluginTree(stagedVersionDir)
       await mkdir(pluginDir, { recursive: true })
       // Rehash the copy before publication because the source may change during copying.
       // Why: verbatimSymlinks copies a linked root as a link (EPERM on Windows, symlinked install on POSIX).
@@ -248,12 +248,12 @@ export async function installStagedPluginTree(input: {
         return { ok: false, error: `copied artifact validation failed: ${copiedArtifacts.error}` }
       }
       // A damaged directory goes only once its replacement is proven to be the bytes it is named for.
-      await rm(versionDir, { recursive: true, force: true })
+      await removePluginTree(versionDir)
       await renameWithWindowsRetry(stagedVersionDir, versionDir)
     } catch (error) {
       return { ok: false, error: errorMessage(error) }
     } finally {
-      await rm(stagedVersionDir, { recursive: true, force: true })
+      await removePluginTree(stagedVersionDir)
     }
   } else {
     const existingManifest = await readInstallManifest(versionDir, input.hostVersion)

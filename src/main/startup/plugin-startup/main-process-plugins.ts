@@ -182,7 +182,8 @@ export async function initializeMainProcessPlugins(
       core,
       store,
       pluginService,
-      bundledPluginRoot
+      bundledPluginRoot,
+      (undo) => rollbacks.push(undo)
     )
     rollbacks.push(
       killListService.onChanged(() => {
@@ -226,10 +227,6 @@ export async function initializeMainProcessPlugins(
           void pluginService.refresh().catch((error) => {
             console.warn('[plugins] failed to apply plugin settings change:', error)
           })
-        }
-        // Why: unloading a development folder uncovers the installed copy, which may need approval.
-        if ('devPluginPaths' in updates) {
-          requestBundledPluginBootstrap()
         }
       })
     )

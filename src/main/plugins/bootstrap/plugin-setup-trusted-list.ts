@@ -28,10 +28,13 @@ export type SetupTrustedPlugin = { pluginKey: string; sourcePath: string; conten
 
 export type SetupTrustedPluginList =
   | { kind: 'missing' }
-  /** Nothing in it counts, and nothing installed from an earlier list is removed. */
+  /** Nothing in it counts, and nothing installed from an earlier list is removed. The same holds
+   *  for a missing list. */
   | { kind: 'ignored'; reason: string }
   | {
       kind: 'read'
+      /** The folder every listed plugin lies below. */
+      storeDir: string
       plugins: SetupTrustedPlugin[]
       /** Listed but unusable: not installed or approved, and not removed either. */
       refused: { pluginKey: string; reason: string }[]
@@ -81,6 +84,7 @@ export async function readSetupTrustedPluginList(
     const checked = await Promise.all(list.plugins.map((entry) => checkEntry(entry, host)))
     return {
       kind: 'read',
+      storeDir: host.storeDir,
       plugins: checked.flatMap((entry) => ('sourcePath' in entry ? [entry] : [])),
       refused: checked.flatMap((entry) => ('reason' in entry ? [entry] : []))
     }

@@ -67,7 +67,15 @@ type PluginDetailPageProps = {
 
 function sourceLabel(entry: PluginListEntry, t: Translate = translate): string | null {
   const source = entry.installed?.source
-  if (isSetupTrustedInstall(entry.pluginKey, source?.kind)) {
+  if (
+    isSetupTrustedInstall({
+      pluginKey: entry.pluginKey,
+      sourceKind: source?.kind,
+      sourcePath: source?.reference,
+      resolvedCommit: source?.resolvedCommit,
+      contentHash: source?.contentHash
+    })
+  ) {
     return t(
       'auto.components.settings.PluginDetailPage.trustedBySetup',
       "Trusted by this computer's setup"

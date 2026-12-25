@@ -35,7 +35,6 @@ import {
 import { pluginExecutionProfile } from '../../../shared/plugins/contributions/plugin-execution-profile'
 import { isRequiredTeamPluginInstall } from '../installation/plugin-team-install-policy'
 import { installedPluginReleasePolicyError } from '../activation/plugin-activation-policy'
-import { isSetupTrustedInstall } from '../../../shared/plugins/installation/plugin-setup-trusted'
 
 const PLUGIN_LIST_PROJECTION_CONCURRENCY = 4
 
@@ -192,7 +191,7 @@ export async function buildPluginList(
           ? service.options.getCatalogManagingTeams?.(lockEntry.source.marketplace)
           : undefined
       const official =
-        (bundled && !isSetupTrustedInstall(plugin.pluginKey, 'bundled')) ||
+        bundled ||
         (lockEntry?.source.kind === 'marketplace' &&
           isOfficialMarketplaceGitSource(lockEntry.source.marketplace.url) &&
           isOfficialOrganizationGitSource(lockEntry.source.plugin.url))

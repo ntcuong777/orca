@@ -14,23 +14,30 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DesktopCore } from '../../core-desktop/desktop-core'
 import type { Store } from '../../persistence/loading-store/store'
+import type * as ListModule from '../../plugins/bootstrap/plugin-setup-trusted-list'
 import type * as TeamInstallPolicy from '../../plugins/installation/plugin-team-install-policy'
 import { hashPluginTree } from '../../plugins/artifacts/plugin-content-hash'
 import { approveBundledPluginsFromStore } from '../../plugins/bootstrap/plugin-bundled-approval'
 import { PluginBundledBootstrapCoordinator } from '../../plugins/bootstrap/plugin-bundled-bootstrap-coordinator'
+import { approveSetupTrustedPlugins } from '../../plugins/bootstrap/plugin-setup-trusted-approval'
 import {
+  readSetupTrustedPluginList,
   resolveRootOwned,
   type SetupTrustHost
 } from '../../plugins/bootstrap/plugin-setup-trusted-list'
-import { installPluginFromLocalPath } from '../../plugins/installation/plugin-install'
+import { buildPluginList } from '../../plugins/discovery/plugin-list-projection'
+import {
+  installPluginFromLocalPath,
+  readPluginLockfile
+} from '../../plugins/installation/plugin-install'
 import { makePluginFoldersRemovable } from '../../plugins/installation/plugin-removable-folders'
 import { clearRemovedPluginSettings } from '../../plugins/installation/plugin-removal-settings'
+import { uninstallInstalledPlugin } from '../../plugins/installation/plugin-uninstall'
 import { PluginService } from '../../plugins/plugin-service'
-import {
-  createSetupTrustedPluginStartup,
-  keepsSetupPluginOff
-} from './setup-trusted-plugin-startup'
+import { createLazyBundledPluginBootstrapRequester } from './lazy-bundled-plugin-bootstrap'
+import { createSetupTrustedPluginRun, keepsSetupPluginOff } from './setup-trusted-plugin-startup'
 
 const team = vi.hoisted(() => ({ blocked: [] as string[], memberSources: true }))
 vi.mock('../../plugins/installation/plugin-team-install-policy', async (importOriginal) => ({
@@ -42,6 +49,30 @@ vi.mock('../../plugins/installation/plugin-team-install-policy', async (importOr
   teamAllowsMemberPluginSource: () => team.memberSources
 }))
 
+/** The computer as the app's own wiring sees it: its constant list path and its file owners. */
+const computer = vi.hoisted(() => ({
+  listPath: '',
+  host: undefined as ListModule.SetupTrustHost | undefined,
+  userDataPath: ''
+}))
+vi.mock('../../plugins/bootstrap/plugin-setup-trusted-list', async (importOriginal) => {
+  const real = await importOriginal<typeof ListModule>()
+  return {
+    ...real,
+    get SETUP_TRUSTED_PLUGIN_LIST_PATH() {
+      return computer.listPath
+    },
+    readSetupTrustedPluginList: (path: string, host?: ListModule.SetupTrustHost) =>
+      real.readSetupTrustedPluginList(path, host ?? computer.host)
+  }
+})
+vi.mock('electron', () => ({
+  app: { getPath: () => computer.userDataPath, getVersion: () => '1.4.322' }
+}))
+vi.mock('../../plugins/panels/guest-isolation/plugin-frame-guest-sessions', () => ({
+  clearPluginFrameStorage: async () => {}
+}))
+
 const KEY = 'local.desk-cards'
 const HOST_VERSION = '1.4.322'
 
@@ -49,6 +80,7 @@ type Settings = {
   pluginConsents: Record<string, string>
   disabledPlugins: string[]
   devPluginPaths: string[]
+  pluginSystemEnabled: boolean
 }
 
 let root: string
@@ -60,6 +92,7 @@ let killed: string[]
 /** What the faked computer says of a path; everything else is root's and not writable by others. */
 let owners: Map<string, { uid: number; mode: number }>
 let warnings: ReturnType<typeof vi.spyOn>
+let listeners: ((updates: Partial<Settings>) => void)[]
 
 // Why faked ownership: a test can create nothing that root owns. Links and files are real.
 const host = (): SetupTrustHost => ({
@@ -75,6 +108,15 @@ const store = {
   getSettings: () => settings,
   updateSettings: (updates: Partial<Settings>) => {
     settings = { ...settings, ...updates }
+    for (const listener of listeners) {
+      listener(updates)
+    }
+  },
+  onSettingsChanged: (listener: (updates: Partial<Settings>) => void) => {
+    listeners.push(listener)
+    return () => {
+      listeners = listeners.filter((other) => other !== listener)
+    }
   }
 } as unknown as Store
 
@@ -140,12 +182,10 @@ async function list(...plugins: Built[]): Promise<void> {
   await writeFile(listPath, JSON.stringify({ version: 1, plugins }))
 }
 
-/** One start of Orca's plugin system, wired as the app wires it. */
-async function start(
-  computer: { listPath: string; host?: SetupTrustHost } = { listPath, host: host() }
-) {
+async function launchService(): Promise<void> {
+  await service?.dispose()
   service = new PluginService({
-    userDataPath: join(root, 'user-data'),
+    userDataPath: computer.userDataPath,
     hostVersion: HOST_VERSION,
     isPluginSystemEnabled: () => true,
     getDisabledPlugins: () => settings.disabledPlugins,
@@ -155,29 +195,82 @@ async function start(
       killed.includes(pluginKey) ? { pluginKey, reason: 'unsafe' } : null
   })
   await service.initialize()
-  const coordinator = new PluginBundledBootstrapCoordinator({
-    root: join(root, 'release'),
-    userDataPath: join(root, 'user-data'),
-    hostVersion: HOST_VERSION,
-    isEnabled: () => true,
-    blockedPluginReason: (pluginKey) => (killed.includes(pluginKey) ? 'unsafe' : null),
-    beforeRetire: (pluginKey) =>
+}
+
+type Start = {
+  listPath?: string
+  host?: SetupTrustHost
+  /** An Orca without this change: the shipped plugins' bootstrap alone, which `personal` has too. */
+  unpatched?: boolean
+}
+
+/** One start of Orca's plugin system, wired as the app wires it. */
+async function start(options: Start = { listPath, host: host() }) {
+  await launchService()
+  const retirement = {
+    beforeRetire: (pluginKey: string) =>
       clearRemovedPluginSettings(store, pluginKey, {
         keepDisabled: keepsSetupPluginOff(store, pluginKey)
       }),
+    afterRetire: () => {}
+  }
+  let setup: Awaited<ReturnType<ReturnType<typeof createSetupTrustedPluginRun>>> = null
+  const run = createSetupTrustedPluginRun({
+    listPath: options.listPath ?? listPath,
+    host: options.host,
+    userDataPath: computer.userDataPath,
+    store,
+    pluginService: service,
+    hostVersion: HOST_VERSION,
+    killListReason: (pluginKey) => (killed.includes(pluginKey) ? 'unsafe' : null),
+    ...retirement
+  })
+  const coordinator = new PluginBundledBootstrapCoordinator({
+    root: join(root, 'release'),
+    userDataPath: computer.userDataPath,
+    hostVersion: HOST_VERSION,
+    isEnabled: () => true,
     refreshPlugins: () => service.refresh(),
     approveContentPlugins: (keys) => approveBundledPluginsFromStore(store, service, keys),
-    ...createSetupTrustedPluginStartup({
-      ...computer,
-      store,
-      pluginService: service,
-      hostVersion: HOST_VERSION,
-      killListReason: (pluginKey) => (killed.includes(pluginKey) ? 'unsafe' : null)
-    })
+    ...retirement,
+    ...(options.unpatched
+      ? {}
+      : {
+          afterBootstrap: async () => {
+            setup = await run()
+          }
+        })
   })
-  const result = await coordinator.request()
+  const shipped = (await coordinator.request())!
   await service.whenReady()
-  return result!
+  const none = { installed: [], unchanged: [], retired: [], errors: [] }
+  return { ...none, ...(setup as typeof shipped | null), shipped }
+}
+
+/** The app's own wiring, from the function main calls. Resolves when what it started has ended. */
+async function appStarts(): Promise<{ settled: () => Promise<void> }> {
+  await launchService()
+  const requests = vi.spyOn(PluginBundledBootstrapCoordinator.prototype, 'request')
+  const request = createLazyBundledPluginBootstrapRequester(
+    { pluginService: service, pluginKillListService: null } as unknown as DesktopCore,
+    store,
+    service,
+    join(root, 'release'),
+    () => {}
+  )
+  // As main does after it: a changed development folder list is discovered again.
+  store.onSettingsChanged((updates) => {
+    if ('devPluginPaths' in updates) {
+      void service.refresh()
+    }
+  })
+  const settled = async (): Promise<void> => {
+    await Promise.all(requests.mock.results.map((result) => result.value))
+    await service.whenReady()
+  }
+  request()
+  await settled()
+  return { settled }
 }
 
 /** 'approved' runs without a question; 'pending' is Orca asking. */
@@ -187,7 +280,14 @@ function state(pluginKey = KEY): string {
 }
 
 const installedDir = (contentHash: string): string =>
-  join(root, 'user-data', 'plugins', KEY, contentHash)
+  join(computer.userDataPath, 'plugins', KEY, contentHash)
+
+const dataDir = (): string => join(computer.userDataPath, 'plugins-data', KEY)
+
+const lockEntry = async () =>
+  (await readPluginLockfile(join(computer.userDataPath, 'plugins'))).plugins[KEY]
+
+const uninstall = () => uninstallInstalledPlugin({ pluginService: service, store, pluginKey: KEY })
 
 const logged = (): string[] => warnings.mock.calls.map((call) => call.join(' '))
 
@@ -204,7 +304,16 @@ describe.skipIf(process.platform !== 'linux')('plugins this computer trusts', ()
       join(root, 'release', 'bundled-plugins.json'),
       JSON.stringify({ version: 1, plugins: [] })
     )
-    settings = { pluginConsents: {}, disabledPlugins: [], devPluginPaths: [] }
+    settings = {
+      pluginConsents: {},
+      disabledPlugins: [],
+      devPluginPaths: [],
+      pluginSystemEnabled: true
+    }
+    listeners = []
+    computer.listPath = listPath
+    computer.host = host()
+    computer.userDataPath = join(root, 'user-data')
     killed = []
     owners = new Map()
     team.blocked = []
@@ -251,6 +360,15 @@ describe.skipIf(process.platform !== 'linux')('plugins this computer trusts', ()
     expect(state()).toBe('approved')
     expect(service.findValidPlugin(KEY)!.rootDir).toBe(installedDir(built.contentHash))
     expect(logged()).toEqual([])
+    // Recorded as a folder install from the store, which every Orca knows.
+    expect(await lockEntry()).toMatchObject({
+      source: { kind: 'local-path', path: built.path },
+      resolvedCommit: built.contentHash
+    })
+    const lock = await readPluginLockfile(join(computer.userDataPath, 'plugins'))
+    expect(await buildPluginList(service, lock)).toEqual([
+      expect.objectContaining({ pluginKey: KEY, official: false, bundled: false })
+    ])
   })
 
   it('asks nothing after a rebuild that changes the code and the rights', async () => {
@@ -362,13 +480,14 @@ describe.skipIf(process.platform !== 'linux')('plugins this computer trusts', ()
   it.skipIf(!process.env.ORCA_TEST_SETUP_TRUSTED_LIST)(
     'turns on what a list built into this computer’s store names',
     async () => {
+      computer.host = undefined
       const built = { listPath: process.env.ORCA_TEST_SETUP_TRUSTED_LIST! }
 
       const first = await start(built)
       const second = await start(built)
 
-      expect(first).toEqual({ installed: [KEY], unchanged: [], retired: [], errors: [] })
-      expect(second).toEqual({ installed: [], unchanged: [KEY], retired: [], errors: [] })
+      expect(first).toMatchObject({ installed: [KEY], unchanged: [], retired: [], errors: [] })
+      expect(second).toMatchObject({ installed: [], unchanged: [KEY], retired: [], errors: [] })
       expect(state()).toBe('approved')
       settings.disabledPlugins = [KEY]
       await start(built)
@@ -405,9 +524,60 @@ describe.skipIf(process.platform !== 'linux')('plugins this computer trusts', ()
   it('says nothing when there is no list', async () => {
     const result = await start()
 
-    expect(result).toEqual({ installed: [], unchanged: [], retired: [], errors: [] })
+    expect(result).toMatchObject({ installed: [], unchanged: [], retired: [], errors: [] })
     expect(logged()).toEqual([])
   })
+
+  it('removes nothing when the list is gone', async () => {
+    const built = await build('desk-1')
+    await list(built)
+    await start()
+    await mkdir(dataDir(), { recursive: true })
+    await rm(listPath)
+
+    const result = await start()
+
+    expect(result.retired).toEqual([])
+    expect(existsSync(installedDir(built.contentHash))).toBe(true)
+    expect(existsSync(dataDir())).toBe(true)
+    expect(state()).toBe('approved')
+  })
+
+  it('removes nothing that the list still names but that it cannot use', async () => {
+    const built = await build('desk-1')
+    await list(built)
+    await start()
+    await list({ ...built, path: join(root, 'outside') })
+
+    const result = await start()
+
+    expect(result.retired).toEqual([])
+    expect(existsSync(installedDir(built.contentHash))).toBe(true)
+  })
+
+  it.each([
+    ['on', [] as string[], 'approved'],
+    ['off', [KEY], 'disabled']
+  ])(
+    'loses nothing in an Orca without this change and back, with the plugin %s',
+    async (_name, disabled, expected) => {
+      const built = await build('desk-1')
+      await list(built)
+      await start()
+      settings.disabledPlugins = disabled
+      await mkdir(dataDir(), { recursive: true })
+      const approved = settings.pluginConsents[KEY]
+
+      const older = await start({ unpatched: true })
+
+      expect(older.shipped.retired).toEqual([])
+      expect(state()).toBe(expected)
+      expect(await start()).toMatchObject({ unchanged: [KEY], retired: [] })
+      expect(state()).toBe(expected)
+      expect(settings.pluginConsents[KEY]).toBe(approved)
+      expect(existsSync(dataDir())).toBe(true)
+    }
+  )
 
   const entry = { pluginKey: KEY, path: '/x', contentHash: 'a'.repeat(64) }
   it.each([
@@ -476,8 +646,7 @@ describe.skipIf(process.platform !== 'linux')('plugins this computer trusts', ()
     const built = await build('desk-1')
     await list(built)
     await start()
-    const data = join(root, 'user-data', 'plugins-data', KEY)
-    await mkdir(data, { recursive: true })
+    await mkdir(dataDir(), { recursive: true })
     settings.disabledPlugins = [KEY]
     await list()
 
@@ -485,9 +654,82 @@ describe.skipIf(process.platform !== 'linux')('plugins this computer trusts', ()
 
     expect(result.retired).toEqual([KEY])
     expect(existsSync(installedDir(built.contentHash))).toBe(false)
-    expect(existsSync(data)).toBe(false)
+    expect(existsSync(dataDir())).toBe(false)
+    expect(await lockEntry()).toBeUndefined()
     expect(settings.pluginConsents).toEqual({})
     expect(settings.disabledPlugins).toEqual([KEY])
+  })
+
+  it.each([
+    ['whose manifest reads', pluginFiles()],
+    ['whose manifest cannot be read', { 'orca-plugin.json': '{' }]
+  ])(
+    'leaves data and approval to a development folder %s when the entry leaves the list',
+    async (_name, files) => {
+      const built = await build('desk-1')
+      await list(built)
+      await start()
+      await mkdir(dataDir(), { recursive: true })
+      const dev = join(root, 'checkout')
+      await mkdir(dev)
+      await writeFile(join(dev, 'orca-plugin.json'), files['orca-plugin.json'])
+      await writeFile(join(dev, 'worker.js'), '1')
+      settings.devPluginPaths = [dev]
+      settings.pluginConsents = { [KEY]: 'the-folder-approval' }
+      await list()
+
+      const result = await start()
+
+      expect(result.retired).toEqual([KEY])
+      expect(existsSync(installedDir(built.contentHash))).toBe(false)
+      expect(existsSync(dataDir())).toBe(true)
+      expect(settings.pluginConsents).toEqual({ [KEY]: 'the-folder-approval' })
+    }
+  )
+
+  it('keeps a folder the person installed from the store themselves', async () => {
+    const own = await build('mine')
+    const pluginsDir = join(computer.userDataPath, 'plugins')
+    await installPluginFromLocalPath({
+      pluginsDir,
+      sourcePath: own.path,
+      hostVersion: HOST_VERSION
+    })
+    await list()
+
+    const result = await start()
+
+    expect(result.retired).toEqual([])
+    expect(existsSync(installedDir(own.contentHash))).toBe(true)
+  })
+
+  it('brings a setup plugin that was off and removed back off, whatever the list then says', async () => {
+    const built = await build('desk-1')
+    await list(built)
+    await start()
+    settings.disabledPlugins = [KEY]
+    await writeFile(listPath, '{')
+
+    await expect(uninstall()).resolves.toBe(true)
+    await list(built)
+    await start()
+
+    expect(state()).toBe('disabled')
+  })
+
+  it('brings a listed plugin back off after an install from elsewhere was removed', async () => {
+    const mine = join(root, 'mine')
+    await writePlugin(mine, pluginFiles({ code: 'export default "mine"\n' }))
+    const pluginsDir = join(computer.userDataPath, 'plugins')
+    await installPluginFromLocalPath({ pluginsDir, sourcePath: mine, hostVersion: HOST_VERSION })
+    await list(await build('desk-1'))
+    await start()
+    settings.disabledPlugins = [KEY]
+
+    await expect(uninstall()).resolves.toBe(true)
+    await start()
+
+    expect(state()).toBe('disabled')
   })
 
   it('runs a development folder with the same key, which keeps its own approval', async () => {
@@ -520,7 +762,7 @@ describe.skipIf(process.platform !== 'linux')('plugins this computer trusts', ()
     await writePlugin(mine, pluginFiles({ code: 'export default "mine"\n' }))
     const other = join(root, 'other')
     await writePlugin(other, pluginFiles({ id: 'other' }))
-    const pluginsDir = join(root, 'user-data', 'plugins')
+    const pluginsDir = join(computer.userDataPath, 'plugins')
     for (const sourcePath of [mine, other]) {
       await installPluginFromLocalPath({ pluginsDir, sourcePath, hostVersion: HOST_VERSION })
     }
@@ -532,6 +774,8 @@ describe.skipIf(process.platform !== 'linux')('plugins this computer trusts', ()
     expect(state()).toBe('pending')
     expect(state('local.other')).toBe('pending')
     expect(settings.pluginConsents).toEqual({})
+    expect(logged()).toEqual([expect.stringContaining(`not installing ${KEY}`)])
+    expect(logged()[0]).toContain('installed from somewhere else')
   })
 
   it('replaces and prunes copies of a source nothing may write to', async () => {
@@ -570,21 +814,115 @@ describe.skipIf(process.platform !== 'linux')('plugins this computer trusts', ()
     await list(built)
     await start()
     settings.pluginConsents = {}
-    const startup = createSetupTrustedPluginStartup({
-      listPath,
-      store,
-      pluginService: service,
-      hostVersion: HOST_VERSION,
-      killListReason: () => null,
-      host: host()
-    })
     const worker = join(installedDir(built.contentHash), 'worker.js')
     await chmod(worker, 0o644)
     await writeFile(worker, 'export default 3\n')
-    const read = await startup.readSetupTrustedPlugins()
+    const read = await readSetupTrustedPluginList(listPath, host())
 
-    await startup.approveSetupTrustedPlugins(read.kind === 'read' ? read.plugins : [])
+    await approveSetupTrustedPlugins(read.kind === 'read' ? read.plugins : [], {
+      store,
+      pluginService: service,
+      hostVersion: HOST_VERSION,
+      forbiddenReason: () => null
+    })
 
     expect(settings.pluginConsents).toEqual({})
+    expect(logged()).toEqual([expect.stringContaining('the installed copy is not the listed one')])
+  })
+
+  it('does not approve a plugin whose approval would not name its bytes', async () => {
+    const manifest = JSON.parse(pluginFiles()['orca-plugin.json'])
+    const data = { ...manifest, execution: 'data', main: undefined, pluginApi: undefined }
+    await list(await build('desk-1', { 'orca-plugin.json': JSON.stringify(data) }))
+
+    const result = await start()
+
+    expect(result.errors).toEqual([])
+    expect(result.installed).toEqual([KEY])
+    expect(state()).toBe('pending')
+    expect(settings.pluginConsents).toEqual({})
+    expect(logged()).toEqual([expect.stringContaining('would not name its bytes')])
+  })
+
+  it('takes back only its own approval when the plugin is forbidden', async () => {
+    await list(await build('desk-1'))
+    await start()
+    settings.pluginConsents = { [KEY]: 'an-approval-the-person-gave' }
+    team.blocked = [KEY]
+
+    await start()
+
+    expect(settings.pluginConsents).toEqual({ [KEY]: 'an-approval-the-person-gave' })
+  })
+
+  it('keeps the approval of a development folder that cannot be read just now', async () => {
+    await list(await build('desk-1'))
+    const dev = join(root, 'checkout')
+    await mkdir(dev)
+    await writeFile(join(dev, 'orca-plugin.json'), '{')
+    settings.devPluginPaths = [dev]
+    settings.pluginConsents = { [KEY]: 'the-folder-approval' }
+
+    await start()
+
+    expect(settings.pluginConsents).toEqual({ [KEY]: 'the-folder-approval' })
+    expect(logged()).toEqual([expect.stringContaining('cannot be read')])
+  })
+
+  it('installs over a read-only folder that a stopped copy left behind', async () => {
+    const built = await build('desk-1', { ...pluginFiles(), 'src/a.js': '1' })
+    await list(built)
+    const left = join(computer.userDataPath, 'plugins', KEY, `${built.contentHash}.staging`)
+    await writePlugin(left, { 'src/a.js': '1' })
+    await makeReadOnly(left)
+
+    const result = await start()
+
+    expect(result.errors).toEqual([])
+    expect(existsSync(left)).toBe(false)
+    expect(state()).toBe('approved')
+  })
+
+  it('stays off, in the app’s own wiring, after it left the list and came back', async () => {
+    const built = await build('desk-1')
+    await list(built)
+    await appStarts()
+    expect(state()).toBe('approved')
+    settings.disabledPlugins = [KEY]
+    await list()
+    await appStarts()
+    expect(state()).toBe('absent')
+    await list(built)
+
+    await appStarts()
+
+    expect(state()).toBe('disabled')
+  })
+
+  it('turns the trusted copy on, in the app’s own wiring, when a development folder goes', async () => {
+    await list(await build('desk-1'))
+    const dev = join(root, 'checkout')
+    await writePlugin(dev, pluginFiles())
+    settings.devPluginPaths = [dev]
+    const app = await appStarts()
+    expect(state()).toBe('pending')
+
+    store.updateSettings({ devPluginPaths: [] })
+    await app.settled()
+
+    expect(state()).toBe('approved')
+  })
+
+  it('reads no list anywhere but on Linux', async () => {
+    await list(await build('desk-1'))
+    const linux = process.platform
+    Object.defineProperty(process, 'platform', { value: 'darwin' })
+    try {
+      await appStarts()
+    } finally {
+      Object.defineProperty(process, 'platform', { value: linux })
+    }
+
+    expect(state()).toBe('absent')
   })
 })

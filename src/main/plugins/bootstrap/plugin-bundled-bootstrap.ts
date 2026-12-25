@@ -5,8 +5,6 @@ import { isQualifiedPluginKey } from '../../../shared/plugins/frames/plugin-tab-
 import { pluginRelativeDirectorySchema } from '../../../shared/plugins/manifest/plugin-manifest-fields'
 import { hasOfficialPluginPublisher } from '../../../shared/plugins/catalog/plugin-marketplace'
 import { getPluginsDataDir, getUserPluginsDir } from '../discovery/plugin-discovery'
-import type { SetupTrustedPluginList } from './plugin-setup-trusted-list'
-import { isSetupTrustedInstall } from '../../../shared/plugins/installation/plugin-setup-trusted'
 import { installBundledPlugin } from '../installation/plugin-install'
 import { readPluginLockfile } from '../installation/plugin-install-lockfile-store'
 import { retireBundledPlugin } from '../installation/plugin-removal'
@@ -119,7 +117,7 @@ async function resolveBundlePath(root: string, path: string): Promise<string> {
   return resolvedPath
 }
 
-async function bundledInstallIsIntact(
+export async function bundledInstallIsIntact(
   pluginsDir: string,
   pluginKey: string,
   contentHash: string
@@ -137,8 +135,6 @@ export async function bootstrapBundledPlugins(options: {
   userDataPath: string
   hostVersion: string
   blockedPluginReason?: (pluginKey: string) => string | null
-  /** Plugins this computer's setup trusts, installed and retired beside the shipped ones. */
-  setupTrusted?: SetupTrustedPluginList
   /** Runs before a retired plugin's files are deleted, e.g. to revoke its consent. */
   beforeRetire?: (pluginKey: string) => void | Promise<void>
   /** Runs after a retired plugin's files are gone, e.g. to clear its frame storage. */
@@ -153,8 +149,7 @@ export async function bootstrapBundledPlugins(options: {
     retired: [],
     errors: []
   }
-  const setup = options.setupTrusted
-  for (const entry of [...index.plugins, ...(setup?.kind === 'read' ? setup.plugins : [])]) {
+  for (const entry of index.plugins) {
     const locked = lock.plugins[entry.pluginKey]
     // Why: a catalog install or update of the same plugin is the user's choice; never downgrade it.
     if (locked && locked.source.kind !== 'bundled') {
@@ -170,8 +165,7 @@ export async function bootstrapBundledPlugins(options: {
       continue
     }
     try {
-      const sourcePath =
-        'sourcePath' in entry ? entry.sourcePath : await resolveBundlePath(options.root, entry.path)
+      const sourcePath = await resolveBundlePath(options.root, entry.path)
       const inspection = await inspectPluginInstallTree({
         rootDir: sourcePath,
         hostVersion: options.hostVersion,
@@ -181,11 +175,7 @@ export async function bootstrapBundledPlugins(options: {
         throw new Error(inspection.error)
       }
       if (inspection.contentHash !== entry.contentHash) {
-        throw new Error(
-          'sourcePath' in entry
-            ? "plugin content does not match the hash in this computer's trusted list"
-            : 'bundled plugin content does not match its release index'
-        )
+        throw new Error('bundled plugin content does not match its release index')
       }
       const installed = await installBundledPlugin({
         pluginsDir,
@@ -206,15 +196,9 @@ export async function bootstrapBundledPlugins(options: {
     }
   }
   // Why: a release that drops a bundled plugin must not leave it installed but unremovable.
-  const listed = setup?.kind === 'read' ? [...setup.plugins, ...setup.refused] : []
-  const shipped = new Set([...index.plugins, ...listed].map((entry) => entry.pluginKey))
+  const shipped = new Set(index.plugins.map((entry) => entry.pluginKey))
   for (const [pluginKey, locked] of Object.entries(lock.plugins)) {
-    if (
-      locked.source.kind !== 'bundled' ||
-      shipped.has(pluginKey) ||
-      // Why: retiring deletes the plugin's data, and a list that cannot be read drops nothing.
-      (setup?.kind === 'ignored' && isSetupTrustedInstall(pluginKey, locked.source.kind))
-    ) {
+    if (locked.source.kind !== 'bundled' || shipped.has(pluginKey)) {
       continue
     }
     try {

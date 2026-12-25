@@ -1,7 +1,9 @@
+import { requiresPluginContentApproval } from '../../../shared/plugins/approval/plugin-consent-fingerprint'
 import { normalizePluginConsents } from '../../../shared/plugins/approval/plugin-consent-state'
 import type { Store } from '../../persistence/loading-store/store'
 import { revokePluginConsent } from '../activation/plugin-enablement'
 import { hashPluginTree } from '../artifacts/plugin-content-hash'
+import { isInvalidDiscoveredPlugin, type DiscoveredPlugin } from '../discovery/plugin-discovery'
 import { inspectPluginInstallTree } from '../installation/plugin-install-staging'
 import type { PluginService } from '../plugin-service'
 import type { SetupTrustedPlugin } from './plugin-setup-trusted-list'
@@ -32,6 +34,14 @@ export async function approveSetupTrustedPlugins(
   }
 }
 
+/** True also for a folder whose manifest cannot be read just now, which may hold any key. */
+export function developmentFolderMayHold(
+  discovered: readonly DiscoveredPlugin[],
+  pluginKey: string
+): boolean {
+  return discovered.some((plugin) => plugin.isDev && (plugin.pluginKey ?? pluginKey) === pluginKey)
+}
+
 async function approveSetupTrustedPlugin(
   { pluginKey, sourcePath, contentHash }: SetupTrustedPlugin,
   { store, pluginService, hostVersion, forbiddenReason }: SetupTrustedApproval
@@ -48,20 +58,34 @@ async function approveSetupTrustedPlugin(
     )
     return
   }
-  const forbidden = forbiddenReason(pluginKey)
-  if (forbidden !== null) {
-    console.warn(`[plugins] not approving ${pluginKey}: ${forbidden}`)
-    await revokePluginConsent({ store, pluginService, pluginKey })()
-    return
-  }
   // Why from the listed source: discovery does not hash the installed tree, so what it read is
   // compared with what these bytes must give.
   const [listed, onDisk] = await Promise.all([
     inspectPluginInstallTree({ rootDir: sourcePath, hostVersion, identity: { pluginKey } }),
     hashPluginTree(installed.rootDir)
   ])
+  if (!listed.ok) {
+    console.warn(`[plugins] not approving ${pluginKey}: ${listed.error}`)
+    return
+  }
+  const recorded = normalizePluginConsents(store.getSettings().pluginConsents)[pluginKey]
+  const forbidden = forbiddenReason(pluginKey)
+  if (forbidden !== null) {
+    console.warn(`[plugins] not approving ${pluginKey}: ${forbidden}`)
+    // Why only these bytes' approval: any other value is the person's own, for another copy.
+    if (recorded === listed.consentFingerprint) {
+      await revokePluginConsent({ store, pluginService, pluginKey })()
+    }
+    return
+  }
+  // Such an approval would hold for any bytes and any folder that claim the key.
+  if (!requiresPluginContentApproval(listed.manifest)) {
+    console.warn(
+      `[plugins] not approving ${pluginKey}: an approval of it would not name its bytes; Orca asks as usual`
+    )
+    return
+  }
   if (
-    !listed.ok ||
     !onDisk.ok ||
     listed.contentHash !== contentHash ||
     onDisk.hash !== contentHash ||
@@ -71,12 +95,27 @@ async function approveSetupTrustedPlugin(
     console.warn(`[plugins] not approving ${pluginKey}: the installed copy is not the listed one`)
     return
   }
-  const consents = normalizePluginConsents(store.getSettings().pluginConsents)
-  if (consents[pluginKey] === listed.consentFingerprint) {
+  if (recorded === listed.consentFingerprint) {
+    return
+  }
+  // Why: while its manifest cannot be read, a development folder does not stand in for this copy,
+  // and the recorded approval may be the one the person gave that folder.
+  const unreadable = pluginService
+    .getDiscovered()
+    .filter((plugin) => isInvalidDiscoveredPlugin(plugin))
+  if (recorded !== undefined && developmentFolderMayHold(unreadable, pluginKey)) {
+    console.warn(
+      `[plugins] not approving ${pluginKey}: a development folder that may hold it cannot be read, and its approval is kept`
+    )
     return
   }
   store.updateSettings(
-    { pluginConsents: { ...consents, [pluginKey]: listed.consentFingerprint } },
+    {
+      pluginConsents: {
+        ...normalizePluginConsents(store.getSettings().pluginConsents),
+        [pluginKey]: listed.consentFingerprint
+      }
+    },
     { notifyListeners: true }
   )
   console.info(`[plugins] approved ${pluginKey} ${contentHash}, trusted by this computer's setup`)
