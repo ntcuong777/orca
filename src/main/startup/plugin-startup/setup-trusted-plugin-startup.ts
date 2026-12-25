@@ -12,6 +12,8 @@ import {
   readSetupTrustedPluginList,
   type SetupTrustHost
 } from '../../plugins/bootstrap/plugin-setup-trusted-list'
+import { getUserPluginsDir } from '../../plugins/discovery/plugin-discovery'
+import { setVouchedSetupCopies } from '../../plugins/discovery/plugin-setup-vouched'
 import {
   findTeamPluginBlock,
   teamAllowsMemberPluginSource,
@@ -35,13 +37,13 @@ export function createSetupTrustedPluginRun(input: {
   host?: SetupTrustHost
 }): () => Promise<PluginBundledBootstrapResult | null> {
   const { listPath, store, pluginService, hostVersion, killListReason } = input
-  return async () => {
+  const pass = async () => {
     const list = await readSetupTrustedPluginList(listPath, input.host)
     if (list.kind === 'ignored') {
       console.warn(`[plugins] ignoring ${listPath}: ${list.reason}`)
     }
     if (list.kind !== 'read') {
-      return null
+      return { result: null, vouched: new Map<string, string>() }
     }
     for (const entry of list.refused) {
       console.warn(`[plugins] ignoring ${entry.pluginKey} in ${listPath}: ${entry.reason}`)
@@ -69,7 +71,7 @@ export function createSetupTrustedPluginRun(input: {
       await pluginService.refresh()
     }
     const present = new Set([...result.installed, ...result.unchanged])
-    await approveSetupTrustedPlugins(
+    const vouched = await approveSetupTrustedPlugins(
       list.plugins
         .filter((plugin) => present.has(plugin.pluginKey))
         .map((plugin) => ({
@@ -88,6 +90,20 @@ export function createSetupTrustedPluginRun(input: {
             : 'your team allows only plugins from its catalogs')
       }
     )
+    return { result, vouched }
+  }
+  const vouch = async (copies: ReadonlyMap<string, string>): Promise<void> => {
+    if (setVouchedSetupCopies(getUserPluginsDir(input.userDataPath), copies)) {
+      await pluginService.refresh()
+    }
+  }
+  return async () => {
+    // Why also on a failed pass: the right to proposed methods holds only while a pass vouches.
+    const { result, vouched } = await pass().catch(async (error: unknown) => {
+      await vouch(new Map())
+      throw error
+    })
+    await vouch(vouched)
     return result
   }
 }

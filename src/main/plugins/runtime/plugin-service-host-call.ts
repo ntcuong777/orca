@@ -1,5 +1,8 @@
 import { capabilityKinds } from '../../../shared/plugins/capabilities/plugin-capabilities'
 import type { ValidDiscoveredPlugin } from '../discovery/plugin-discovery'
+// FORK(trusted-plugin) begin: a copy the setup vouches for
+import { pluginMayCallProposed } from '../discovery/plugin-setup-vouched'
+// FORK(trusted-plugin) end
 import type { PluginAuditLog } from '../logging/plugin-audit-log'
 import type {
   executePluginHostCallRequest,
@@ -122,7 +125,10 @@ export function resolvePluginServiceHostCallPolicy(input: {
   const plugin = input.findApprovedPlugin(input.pluginKey)
   return {
     grantedCapabilities: plugin ? capabilityKinds(plugin.manifest.capabilities) : null,
-    allowProposed: plugin?.isDev === true,
+    // FORK(trusted-plugin) begin: a copy the setup vouches for
+    // was: allowProposed: plugin?.isDev === true,
+    allowProposed: plugin !== null && pluginMayCallProposed(plugin),
+    // FORK(trusted-plugin) end
     services:
       input.runtimeDelegate && hostCallRuntime
         ? hostCallRuntime.bindPluginHostServices({

@@ -24,20 +24,25 @@ type SetupTrustedApproval = {
 
 /**
  * Records approval for exactly the listed bytes. It writes the consent alone, never
- * `disabledPlugins`, so a plugin the person turned off stays off.
+ * `disabledPlugins`, so a plugin the person turned off stays off. Returns what it vouches for:
+ * the content hash by key, of each installed copy that is approved and holds the listed bytes.
  */
 export async function approveSetupTrustedPlugins(
   plugins: readonly InstalledSetupPlugin[],
   context: SetupTrustedApproval
-): Promise<void> {
+): Promise<ReadonlyMap<string, string>> {
   await context.pluginService.whenReady()
+  const vouched: (readonly [string, string])[] = []
   for (const plugin of plugins) {
     try {
-      await approveSetupTrustedPlugin(plugin, context)
+      if (await approveSetupTrustedPlugin(plugin, context)) {
+        vouched.push([plugin.pluginKey, plugin.contentHash])
+      }
     } catch (error) {
       console.warn(`[plugins] failed to approve ${plugin.pluginKey}:`, error)
     }
   }
+  return new Map(vouched)
 }
 
 /** True also for a folder whose manifest cannot be read just now, which may hold any key. */
@@ -51,10 +56,10 @@ export function developmentFolderMayHold(
 async function approveSetupTrustedPlugin(
   { pluginKey, sourcePath, contentHash, previousFingerprint }: InstalledSetupPlugin,
   { store, pluginService, hostVersion, forbiddenReason }: SetupTrustedApproval
-): Promise<void> {
+): Promise<boolean> {
   const installed = pluginService.findValidPlugin(pluginKey)
   if (!installed) {
-    return
+    return false
   }
   // Why never approved: consent is one value per key, so writing it here would also drop the
   // approval the person gave the development folder.
@@ -62,7 +67,7 @@ async function approveSetupTrustedPlugin(
     console.warn(
       `[plugins] ${pluginKey}: the development folder ${installed.rootDir} runs, not the copy this computer trusts; it asks for its own approval`
     )
-    return
+    return false
   }
   // Why from the listed source: discovery does not hash the installed tree, so what it read is
   // compared with what these bytes must give.
@@ -72,7 +77,7 @@ async function approveSetupTrustedPlugin(
   ])
   if (!listed.ok) {
     console.warn(`[plugins] not approving ${pluginKey}: ${listed.error}`)
-    return
+    return false
   }
   const recorded = normalizePluginConsents(store.getSettings().pluginConsents)[pluginKey]
   const forbidden = forbiddenReason(pluginKey)
@@ -82,14 +87,14 @@ async function approveSetupTrustedPlugin(
     if (recorded === listed.consentFingerprint) {
       await revokePluginConsent({ store, pluginService, pluginKey })()
     }
-    return
+    return false
   }
   // Such an approval would hold for any bytes and any folder that claim the key.
   if (!requiresPluginContentApproval(listed.manifest)) {
     console.warn(
       `[plugins] not approving ${pluginKey}: an approval of it would not name its bytes; Orca asks as usual`
     )
-    return
+    return false
   }
   if (
     !onDisk.ok ||
@@ -99,10 +104,10 @@ async function approveSetupTrustedPlugin(
     installed.consentFingerprint !== listed.consentFingerprint
   ) {
     console.warn(`[plugins] not approving ${pluginKey}: the installed copy is not the listed one`)
-    return
+    return false
   }
   if (recorded === listed.consentFingerprint) {
-    return
+    return true
   }
   // Why: while its manifest cannot be read, a development folder does not stand in for this copy,
   // and the recorded approval may be the one the person gave that folder. It is not when it names
@@ -118,7 +123,7 @@ async function approveSetupTrustedPlugin(
     console.warn(
       `[plugins] not approving ${pluginKey}: a development folder that may hold it cannot be read, and its approval is kept`
     )
-    return
+    return false
   }
   store.updateSettings(
     {
@@ -131,4 +136,5 @@ async function approveSetupTrustedPlugin(
   )
   console.info(`[plugins] approved ${pluginKey} ${contentHash}, trusted by this computer's setup`)
   await pluginService.reconcileActivationState()
+  return true
 }

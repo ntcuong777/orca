@@ -40,6 +40,9 @@ import {
   teamAllowsMemberPluginSource
 } from '../installation/plugin-team-install-policy'
 import { logPluginManifestWarnings } from './plugin-manifest-warning-log'
+// FORK(trusted-plugin) begin: a copy the setup vouches for
+import { markVouchedSetupCopies } from './plugin-setup-vouched'
+// FORK(trusted-plugin) end
 
 const INSTALLED_PLUGIN_DISCOVERY_CONCURRENCY = 8
 
@@ -58,6 +61,10 @@ export type ValidDiscoveredPlugin = {
   contentHash: string | null
   /** Present for team requirements only and bound to the installed bytes. */
   teamPolicyInstall?: Pick<PluginLockEntry, 'pluginKey' | 'version' | 'source'>
+  // FORK(trusted-plugin) begin: a copy the setup vouches for
+  /** An installed copy this computer's trusted list vouched for in this run. */
+  setupTrusted?: true
+  // FORK(trusted-plugin) end
   /** Dev worker plugins: hash of the working tree, so a save restarts the worker. */
   devRevision?: string | null
   /** Dev folders: the watcher's change count when this discovery read the folder. */
@@ -260,7 +267,10 @@ async function readInstalledPlugins(
     }
   )
   await Promise.all(readers)
-  return results
+  // FORK(trusted-plugin) begin: a copy the setup vouches for
+  // was: return results
+  return markVouchedSetupCopies(pluginsDir, results)
+  // FORK(trusted-plugin) end
 }
 
 export async function discoverPlugins(options: {

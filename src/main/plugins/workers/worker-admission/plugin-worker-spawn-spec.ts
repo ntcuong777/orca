@@ -1,5 +1,8 @@
 import type { PluginCapabilityKind } from '../../../../shared/plugins/capabilities/plugin-capabilities'
 import type { ValidDiscoveredPlugin } from '../../discovery/plugin-discovery'
+// FORK(trusted-plugin) begin: a copy the setup vouches for
+import { pluginMayCallProposed } from '../../discovery/plugin-setup-vouched'
+// FORK(trusted-plugin) end
 import type { PluginWorkerSpawnSpec } from '../worker-supervision/plugin-worker-startup'
 import { pluginNeedsResidentWorker } from './plugin-resident-worker'
 
@@ -18,7 +21,11 @@ export function buildPluginWorkerSpawnSpec(
     manifestRevision: JSON.stringify(plugin.manifest),
     // Why not a dev folder's consent hash: that names only its manifest and recipes, not its code.
     reviewedContentHash: plugin.contentHash,
-    ...(plugin.isDev ? { devRevision: plugin.devRevision ?? null, allowProposed: true } : {}),
+    // FORK(trusted-plugin) begin: a copy the setup vouches for
+    // was: ...(plugin.isDev ? { devRevision: plugin.devRevision ?? null, allowProposed: true } : {}),
+    ...(plugin.isDev ? { devRevision: plugin.devRevision ?? null } : {}),
+    ...(pluginMayCallProposed(plugin) ? { allowProposed: true as const } : {}),
+    // FORK(trusted-plugin) end
     ...(pluginNeedsResidentWorker(plugin.manifest) ? { keepWarm: true as const } : {}),
     grantedCapabilities
   }
@@ -34,7 +41,11 @@ export function pluginWorkerSpawnSpecsEqual(
     left.mainEntry !== right.mainEntry ||
     left.manifestRevision !== right.manifestRevision ||
     (left.reviewedContentHash ?? null) !== (right.reviewedContentHash ?? null) ||
-    (left.devRevision ?? null) !== (right.devRevision ?? null)
+    // FORK(trusted-plugin) begin: a copy the setup vouches for
+    // was: (left.devRevision ?? null) !== (right.devRevision ?? null)
+    (left.devRevision ?? null) !== (right.devRevision ?? null) ||
+    left.allowProposed !== right.allowProposed
+    // FORK(trusted-plugin) end
   ) {
     return false
   }

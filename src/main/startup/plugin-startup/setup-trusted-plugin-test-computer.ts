@@ -11,7 +11,10 @@ import { readPluginLockfile } from '../../plugins/installation/plugin-install'
 import { makePluginFoldersRemovable } from '../../plugins/installation/plugin-removable-folders'
 import { clearRemovedPluginSettings } from '../../plugins/installation/plugin-removal-settings'
 import { uninstallInstalledPlugin } from '../../plugins/installation/plugin-uninstall'
+import { setVouchedSetupCopies } from '../../plugins/discovery/plugin-setup-vouched'
 import { PluginService } from '../../plugins/plugin-service'
+import { installPluginResidentWorkerWarmer } from '../../plugins/workers/worker-admission/plugin-resident-worker'
+import type { PluginWorkerFactory } from '../../plugins/workers/worker-supervision/plugin-worker-startup'
 import { createSetupTrustedPluginRun, keepsSetupPluginOff } from './setup-trusted-plugin-startup'
 
 export const KEY = 'local.desk-cards'
@@ -124,8 +127,36 @@ export async function list(...plugins: Built[]): Promise<void> {
   await writeFile(listPath, JSON.stringify({ version: 1, plugins }))
 }
 
+/** Every worker started, with what its `host.has` answers from and whether it still runs. */
+export const workers: { allowProposed: boolean; running: boolean }[] = []
+
+// Why faked: a test has no built worker host; all a start decides reaches this call.
+const workerFactory: PluginWorkerFactory = async ({ allowProposed }) => {
+  const worker = { allowProposed: allowProposed === true, running: true }
+  workers.push(worker)
+  return {
+    commands: [],
+    invokeCommand: async () => undefined,
+    deliverEvent: () => {},
+    requestFromPanel: async () => undefined,
+    runHook: async () => undefined,
+    notifyDataChanged: () => {},
+    lastActivityAt: () => Date.now(),
+    inFlightCount: () => 0,
+    dispose: async () => void (worker.running = false),
+    kill: () => void (worker.running = false),
+    onExit: () => {}
+  }
+}
+
+/** Runs the list pass of the last start again, as a changed development folder list does. */
+export let rerun: () => Promise<unknown>
+
 export async function launchService(): Promise<void> {
   await service?.dispose()
+  // A new Orca holds nothing of the last one's run.
+  setVouchedSetupCopies(join(userDataPath, 'plugins'), new Map())
+  workers.length = 0
   service = new PluginService({
     userDataPath,
     hostVersion: HOST_VERSION,
@@ -134,8 +165,10 @@ export async function launchService(): Promise<void> {
     getPluginConsents: () => settings.pluginConsents,
     getDevPluginPaths: () => settings.devPluginPaths,
     getPluginKillListEntry: (pluginKey) =>
-      killed.includes(pluginKey) ? { pluginKey, reason: 'unsafe' } : null
+      killed.includes(pluginKey) ? { pluginKey, reason: 'unsafe' } : null,
+    workerFactory
   })
+  installPluginResidentWorkerWarmer(service)
   await service.initialize()
 }
 
@@ -167,6 +200,7 @@ export async function start(options: Start = { listPath, host: host() }) {
     killListReason: (pluginKey) => (killed.includes(pluginKey) ? 'unsafe' : null),
     ...retirement
   })
+  rerun = run
   const coordinator = new PluginBundledBootstrapCoordinator({
     root: join(root, 'release'),
     userDataPath,

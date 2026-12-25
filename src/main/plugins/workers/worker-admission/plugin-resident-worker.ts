@@ -21,7 +21,11 @@ export function pluginApprovedRevision(plugin: ValidDiscoveredPlugin): string {
     plugin.consentFingerprint,
     plugin.contentHash ?? '',
     plugin.devRevision ?? '',
-    plugin.rootDir
+    plugin.rootDir,
+    // FORK(trusted-plugin) begin: a copy the setup vouches for
+    // Why: what a worker may call is fixed when it starts.
+    ...(plugin.setupTrusted ? ['setup-trusted'] : [])
+    // FORK(trusted-plugin) end
   ].join('\n')
 }
 
