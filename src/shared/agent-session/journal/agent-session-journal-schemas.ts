@@ -31,6 +31,13 @@ import { FreeTextInput } from './agent-session-journal-free-text-input-schema'
 import { BlockMcpApp, JournalMcpApp } from './agent-session-journal-mcp-app-schema'
 import { EditPatch, toolMetadataFields } from './agent-session-journal-tool-metadata-schema'
 
+// FORK(prompt-whole-command) begin: the schemas of a prompt's added fields
+import {
+  agentJournalPromptCutsField,
+  agentJournalPromptFactFields
+} from './agent-session-journal-prompt-facts'
+// FORK(prompt-whole-command) end
+
 /** Provider IDs are opaque; reject all-whitespace values without rewriting valid IDs. */
 const ProviderCallId = z
   .string()
@@ -197,7 +204,10 @@ const KnownItemBody = z.discriminatedUnion('kind', [
     declineFeedback: z.literal(true).optional(),
     detail: z.string().nullable(),
     options: z.array(PromptOption),
-    resolution: Resolution
+    resolution: Resolution,
+    // FORK(prompt-whole-command) begin: what would run, the agent's words, what was cut
+    ...agentJournalPromptFactFields
+    // FORK(prompt-whole-command) end
   }),
   z.object({
     kind: z.literal('question'),
@@ -206,7 +216,10 @@ const KnownItemBody = z.discriminatedUnion('kind', [
     questions: z.array(Question).optional(),
     freeTextQuestionId: z.string().optional(),
     freeTextInput: FreeTextInput.optional(),
-    resolution: Resolution
+    resolution: Resolution,
+    // FORK(prompt-whole-command) begin: what was cut
+    ...agentJournalPromptCutsField
+    // FORK(prompt-whole-command) end
   }),
   z.object({
     kind: z.literal('status'),

@@ -13,6 +13,9 @@ import {
 } from '../context-epochs/journal-stop-turn-end'
 import { boundRunningToolOutput } from '../item-lifecycle/journal-payload-bounds'
 import { isAdmissibleAgentSessionContextUsage } from '../../../../shared/agent-session/conversation-context/agent-session-context-usage-schema'
+// FORK(prompt-whole-command) begin: the reader of those words
+import { withPromptAgentWords } from './journal-prompt-agent-words'
+// FORK(prompt-whole-command) end
 
 export function journalDomainLatestStop(
   db: Database.Database,
@@ -88,5 +91,8 @@ export function normalizeJournalDomainItemBody(
       body
     )
   }
-  return boundRunningToolOutput(body)
+  // FORK(prompt-whole-command) begin: a waiting approval gets the agent's last words
+  // was: return boundRunningToolOutput(body)
+  return boundRunningToolOutput(withPromptAgentWords(db, target, item, previous, body))
+  // FORK(prompt-whole-command) end
 }

@@ -194,3 +194,29 @@ and its test, `components/plugins/transient-panel/`, and `RetainedPluginPanels.t
 `RetainedPluginPanels.tsx` (upstream removed its own cases, so only the fork's is left).
 Integration points are marked
 `FORK(plugin-transient-panel)`.
+
+## prompt-whole-command
+
+A person answers permission prompts outside Orca's window, so a prompt carries what would run and why:
+`toolCall` (the whole raw input and its id), `titleByAgent`, `agentWords` and `cuts`. A Codex reason no
+longer stands in for the command. Plugin workers read waiting prompts with the proposed method
+`chat.readPrompts` under `terminal:read`. The shape and the rules for a reader are in
+[docs/reference/permission-prompt-facts.md](docs/reference/permission-prompt-facts.md).
+
+| Marked place                                                            | Change                                         |
+| ----------------------------------------------------------------------- | ---------------------------------------------- |
+| `agent-session-journal-types.ts`, `-schemas.ts`                         | the new fields                                 |
+| `journal-prompt-body-bounds.ts`                                         | records every cut; bounds the input at 128 KiB |
+| `journal-domain-item-normalization.ts`                                  | a waiting approval gets the agent's words      |
+| `acp-timeline-requests.ts`, `acp-form-elicitation.ts`                   | keeps the input; records cuts                  |
+| `kimi-dialect.ts`, `antigravity-dialect.ts`                             | the presentation cuts, not the dialect         |
+| `claude-structured-prompt-items.ts`, `codex-structured-prompt-items.ts` | the call; Codex reason apart                   |
+| `plugin-host-api-looking-at.ts`, `plugin-host-looking-at-bindings.ts`   | adds `chat.readPrompts`                        |
+
+Own files: `agent-session-journal-prompt-facts.ts`, `journal-prompt-agent-words.ts`,
+`codex-prompt-facts.ts`, `plugin-host-api-chat-prompts.ts`, `plugin-host-chat-prompts-binding.ts` and
+their tests (`acp-permission-prompt-facts.test.ts`, `journal-prompt-cuts.test.ts`,
+`journal-prompt-agent-words.test.ts`, `plugin-host-chat-prompts-binding.test.ts`).
+`docs/reference/plugin-host-api.md` is generated: run `pnpm generate:plugin-schemas`.
+
+To drop it: remove the marked blocks, delete the own files, and generate the plugin docs again.

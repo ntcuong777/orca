@@ -5,6 +5,9 @@ import {
   pluginWorkspaceIdSchema
 } from './plugin-host-api-workspace-methods'
 import { PLUGIN_CHAT_SEND_API } from './plugin-host-api-chat-send'
+// FORK(prompt-whole-command) begin: the read of waiting prompts
+import { PLUGIN_CHAT_PROMPTS_API } from './plugin-host-api-chat-prompts'
+// FORK(prompt-whole-command) end
 import { spec, WORKER_ONLY } from './plugin-host-method-spec'
 
 /** Fork methods: show one chat and say what the person is looking at (both ask Orca's window), and
@@ -64,6 +67,9 @@ export type PluginChatViewRequestBody =
 
 export const PLUGIN_LOOKING_AT_API = {
   ...PLUGIN_CHAT_SEND_API,
+  // FORK(prompt-whole-command) begin: the read of waiting prompts
+  ...PLUGIN_CHAT_PROMPTS_API,
+  // FORK(prompt-whole-command) end
   'chat.reveal': spec({
     summary:
       "Shows an agent chat in Orca's window, at the message `messageId` when the chat has it loaded; desktop app only.",

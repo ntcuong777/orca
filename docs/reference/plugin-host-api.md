@@ -445,6 +445,14 @@ Sends `text` (at most 4096 characters) as the person's next message to an idle c
 (params: { workspaceId: string; chatSessionId: string; text: string }) => { sent: true }
 ```
 
+### `chat.readPrompts`
+
+The permission prompts waiting in the chats of the workspace (or in `chatSessionId` alone): what would run, the agent’s own words, and what Orca cut. Answers none of them. Capability: `terminal:read`; surfaces: worker.
+
+```ts
+(params: { workspaceId: string; chatSessionId?: string }) => { prompts: { chatSessionId: string; agent?: string; itemId: string; revision: number; agentId?: string; shortened?: boolean; body: { kind: "approval"; title: string } }[] }
+```
+
 ### `chat.reveal`
 
 Shows an agent chat in Orca's window, at the message `messageId` when the chat has it loaded; desktop app only. Capability: `workspace:write`; surfaces: worker.

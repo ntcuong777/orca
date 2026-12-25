@@ -9,6 +9,13 @@ import type {
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import { isPlanApprovalSubject } from '../../../../shared/agent-session/requests/prompts/agent-session-approval-subject'
 import { boundInlineText, boundPayload } from './journal-payload-bounds'
+// FORK(prompt-whole-command) begin: what recording a cut needs
+import {
+  withPromptCuts,
+  type AgentJournalPromptCut
+} from '../../../../shared/agent-session/journal/agent-session-journal-prompt-facts'
+import { isPlainRecord } from '../../../../shared/validation/plain-record'
+// FORK(prompt-whole-command) end
 
 export const MAX_JOURNAL_PROMPT_OPTIONS = 64
 export const MAX_JOURNAL_GROUPED_PROMPT_QUESTIONS = 4
@@ -47,6 +54,74 @@ export function boundJournalPromptBody(
 export function boundJournalPromptBody(
   body: AgentJournalApprovalItem | AgentJournalQuestionItem
 ): AgentJournalApprovalItem | AgentJournalQuestionItem {
+  // FORK(prompt-whole-command) begin: record every cut, and bound the call's input
+  // was: the field bounding below was this function's whole body
+  const bounded = boundJournalPromptFields(body)
+  const counted = bounded.kind === 'approval' ? boundJournalPromptInput(bounded) : bounded
+  return withPromptCuts(counted, journalPromptCuts(body, bounded, ''))
+}
+
+/** The call's input has no room for a marker inside its JSON, so its cut is only recorded. */
+export function boundJournalPromptInput(body: AgentJournalApprovalItem): AgentJournalApprovalItem {
+  const input = body.toolCall?.inputJson
+  if (!input) {
+    return body
+  }
+  const { head, byteLength, truncated } = boundPayload(input, JOURNAL_PROMPT_TEXT_LIMITS)
+  if (!truncated) {
+    return body
+  }
+  return withPromptCuts({ ...body, toolCall: { ...body.toolCall, inputJson: head } }, [
+    {
+      field: 'toolCall.inputJson',
+      unit: 'bytes',
+      kept: Buffer.byteLength(head, 'utf8'),
+      total: byteLength
+    }
+  ])
+}
+
+const TRUNCATION_MARKER = /\n\[Orca: output truncated — (\d+) bytes total, digest [0-9a-f]+\]$/
+
+/** Reads the cuts off the bounded values: a marked text, or a list shorter than it was. */
+function journalPromptCuts(
+  before: unknown,
+  after: unknown,
+  field: string
+): AgentJournalPromptCut[] {
+  if (typeof after === 'string') {
+    const marker = TRUNCATION_MARKER.exec(after)
+    return marker
+      ? [
+          {
+            field,
+            unit: 'bytes',
+            kept: Buffer.byteLength(after.slice(0, marker.index), 'utf8'),
+            total: Number(marker[1])
+          }
+        ]
+      : []
+  }
+  if (Array.isArray(before) && Array.isArray(after)) {
+    const dropped: AgentJournalPromptCut[] =
+      after.length < before.length
+        ? [{ field, unit: 'entries', kept: after.length, total: before.length }]
+        : []
+    return dropped.concat(
+      after.flatMap((entry, index) => journalPromptCuts(before[index], entry, `${field}[${index}]`))
+    )
+  }
+  return isPlainRecord(before) && isPlainRecord(after)
+    ? Object.keys(after).flatMap((key) =>
+        journalPromptCuts(before[key], after[key], field ? `${field}.${key}` : key)
+      )
+    : []
+}
+
+function boundJournalPromptFields(
+  body: AgentJournalApprovalItem | AgentJournalQuestionItem
+): AgentJournalApprovalItem | AgentJournalQuestionItem {
+  // FORK(prompt-whole-command) end
   if (body.kind === 'approval') {
     return {
       ...body,

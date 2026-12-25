@@ -2,11 +2,17 @@ import { PLUGIN_HOST_API } from '../../../../shared/plugins/workers/plugin-host-
 import { askPluginHostRenderer } from '../../view/plugin-host-renderer-actions'
 import { bind, type BoundPluginHostMethod } from './plugin-host-method-bind'
 import { PLUGIN_CHAT_SEND_HANDLERS } from './plugin-host-chat-send-binding'
+// FORK(prompt-whole-command) begin: the read of waiting prompts
+import { PLUGIN_CHAT_PROMPTS_HANDLERS } from './plugin-host-chat-prompts-binding'
+// FORK(prompt-whole-command) end
 
 const api = PLUGIN_HOST_API
 
 export const PLUGIN_LOOKING_AT_HANDLERS = {
   ...PLUGIN_CHAT_SEND_HANDLERS,
+  // FORK(prompt-whole-command) begin: the read of waiting prompts
+  ...PLUGIN_CHAT_PROMPTS_HANDLERS,
+  // FORK(prompt-whole-command) end
   'chat.reveal': bind(
     api['chat.reveal'],
     async ({ workspaceId, chatSessionId, messageId }, { scope }) => {

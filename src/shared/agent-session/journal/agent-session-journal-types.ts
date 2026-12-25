@@ -25,6 +25,9 @@ import type { AgentMessageSource } from './agent-session-message-source'
 import type { AgentSessionExecutionOptions } from '../options/protocol/agent-session-execution-options'
 import type { StructuredAgentSessionTargetSelection } from '../requests/structured-agent-session-send-mutation'
 import type { AgentJournalOrcaCardItem } from '../../agent-journal-orca-card-items'
+// FORK(prompt-whole-command) begin: the types of a prompt's added fields
+import type { AgentJournalPromptFacts } from './agent-session-journal-prompt-facts'
+// FORK(prompt-whole-command) end
 export type {
   AgentJournalAgentHandoffItem,
   AgentJournalAgentStartItem
@@ -237,7 +240,10 @@ export type {
   AgentJournalUnknownKind
 } from './agent-session-journal-approval-subject'
 
-export type AgentJournalApprovalItem = {
+// FORK(prompt-whole-command) begin: what would run, the agent's words, what was cut
+// was: export type AgentJournalApprovalItem = {
+export type AgentJournalApprovalItem = AgentJournalPromptFacts & {
+  // FORK(prompt-whole-command) end
   kind: 'approval'
   title: string
   displayName?: string
@@ -256,7 +262,10 @@ export type AgentJournalApprovalItem = {
   resolution: AgentJournalResolution
 }
 
-export type AgentJournalQuestionItem = {
+// FORK(prompt-whole-command) begin: what was cut
+// was: export type AgentJournalQuestionItem = {
+export type AgentJournalQuestionItem = Pick<AgentJournalPromptFacts, 'cuts'> & {
+  // FORK(prompt-whole-command) end
   kind: 'question'
   question: string
   options: AgentJournalPromptOption[]

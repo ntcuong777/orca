@@ -6,7 +6,14 @@ import type {
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
 import type { AgentJournalItemIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import { boundInlineText } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
-import { boundJournalPromptText } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
+// FORK(prompt-whole-command) begin: what the added prompt fields need
+// was: import { boundJournalPromptText } from '.../journal-prompt-body-bounds'
+import {
+  boundJournalPromptBody,
+  boundJournalPromptText
+} from '../../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
+import { codexPromptToolCall, codexQuestionCuts } from './codex-prompt-facts'
+// FORK(prompt-whole-command) end
 import {
   CODEX_APPROVAL_DECISIONS,
   type CodexApprovalDecision
@@ -74,9 +81,9 @@ function readString(source: Record<string, unknown>, key: string): string | null
   return typeof value === 'string' && value.length > 0 ? value : null
 }
 
-function boundNullablePromptText(value: string | null): string | null {
-  return value === null ? null : boundJournalPromptText(value)
-}
+// FORK(prompt-whole-command) begin: no caller left
+// was: function boundNullablePromptText(value) { return value === null ? null : boundJournalPromptText(value) }
+// FORK(prompt-whole-command) end
 
 function boundPromptOptionText(value: string): string {
   return boundInlineText(value, PROMPT_OPTION_LIMITS).text
@@ -99,12 +106,24 @@ export function codexApprovalOptions(
   )
 }
 
-export function codexApprovalItem(input: {
+// FORK(prompt-whole-command) begin: add the call, and bound once so every cut is recorded
+export function codexApprovalItem(
+  input: Parameters<typeof codexUnboundedApprovalItem>[0]
+): AgentJournalApprovalItem {
+  return boundJournalPromptBody({
+    ...codexUnboundedApprovalItem(input),
+    toolCall: codexPromptToolCall(input)
+  })
+}
+
+// was: export function codexApprovalItem(input: {
+function codexUnboundedApprovalItem(input: {
   method: string
   params: unknown
   /** Fallback from the announced item when the approval request omits its detail. */
   detail: string | null
 }): AgentJournalApprovalItem {
+  // FORK(prompt-whole-command) end
   const params = readParams(input.params)
   if (input.method === CODEX_MCP_ELICITATION_METHOD) {
     return codexMcpToolApprovalItem(params)
@@ -115,21 +134,29 @@ export function codexApprovalItem(input: {
     return {
       kind: 'approval',
       title: 'Apply file changes?',
-      ...(reason ? { decisionReason: boundJournalPromptText(reason) } : {}),
-      ...(grantRoot ? { description: boundJournalPromptText(`Write access: ${grantRoot}`) } : {}),
-      detail: boundNullablePromptText(
-        codexFileChangeApprovalDetail(params.changes) ?? input.detail
-      ),
+      // FORK(prompt-whole-command) begin: bounded by the caller
+      // was: each of these three values was bounded here, with `boundJournalPromptText`
+      ...(reason ? { decisionReason: reason } : {}),
+      ...(grantRoot ? { description: `Write access: ${grantRoot}` } : {}),
+      detail: codexFileChangeApprovalDetail(params.changes) ?? input.detail,
+      // FORK(prompt-whole-command) end
       // Relayed worker approval cards do not carry description, so do not relay session-wide grantRoot writes.
       options: codexApprovalOptions(input.params, !grantRoot),
       resolution: { ...PENDING }
     }
   }
+  // FORK(prompt-whole-command) begin: the reason has its own field
+  const reason = readString(params, 'reason')
+  // FORK(prompt-whole-command) end
   return {
     kind: 'approval',
     title:
       input.method === CODEX_COMMAND_APPROVAL_METHOD ? 'Run a command?' : 'Approve this action?',
-    detail: boundNullablePromptText(approvalDetail(params) ?? input.detail),
+    // FORK(prompt-whole-command) begin: the reason has its own field; bounded by the caller
+    // was: detail: boundNullablePromptText(approvalDetail(params) ?? input.detail),
+    ...(reason ? { decisionReason: reason } : {}),
+    detail: approvalDetail(params) ?? input.detail,
+    // FORK(prompt-whole-command) end
     options: codexApprovalOptions(input.params),
     resolution: { ...PENDING }
   }
@@ -139,8 +166,11 @@ function codexMcpToolApprovalItem(params: Record<string, unknown>): AgentJournal
   const toolParams = readParams(params._meta).tool_params
   return {
     kind: 'approval',
-    title: boundJournalPromptText(readString(params, 'message') ?? 'Allow this tool call?'),
-    detail: toolParams === undefined ? null : boundJournalPromptText(JSON.stringify(toolParams)),
+    // FORK(prompt-whole-command) begin: bounded by the caller
+    // was: both values were bounded here, with `boundJournalPromptText`
+    title: readString(params, 'message') ?? 'Allow this tool call?',
+    detail: toolParams === undefined ? null : JSON.stringify(toolParams),
+    // FORK(prompt-whole-command) end
     options: codexMcpToolApprovalDecisions(params).map((decision) => ({
       id: decision,
       // MCP cancel skips only this call and the turn continues, so it reads as Deny, not Stop.
@@ -161,10 +191,9 @@ function approvalDetail(params: Record<string, unknown>): string | null {
   if (Array.isArray(command) && command.every((part) => typeof part === 'string')) {
     return command.join(' ')
   }
-  const reason = readString(params, 'reason')
-  if (reason) {
-    return reason
-  }
+  // FORK(prompt-whole-command) begin: a reason is never shown as the command
+  // was: `reason` was returned here, ahead of `grantRoot` and `changes`
+  // FORK(prompt-whole-command) end
   const detail = params.grantRoot ?? params.changes
   return detail === undefined ? null : JSON.stringify(detail)
 }
@@ -203,6 +232,12 @@ export function codexQuestionItems(input: {
         ...(questionAllowsFreeText(question)
           ? { freeTextQuestionId: codexJournalPromptIdPart(questionId) }
           : {}),
+        // FORK(prompt-whole-command) begin: say what the two limits dropped
+        ...codexQuestionCuts(questions, question, {
+          questions: MAX_CODEX_PROMPT_QUESTIONS,
+          options: MAX_CODEX_PROMPT_OPTIONS
+        }),
+        // FORK(prompt-whole-command) end
         resolution: { ...PENDING }
       }
     })

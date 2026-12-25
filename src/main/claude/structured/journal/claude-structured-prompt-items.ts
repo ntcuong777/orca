@@ -12,6 +12,13 @@ import {
 import { isPlanApprovalSubject } from '../../../../shared/agent-session/requests/prompts/agent-session-approval-subject'
 import { askOptionPreview } from '../../../../shared/native-chat/input/questions/native-chat-ask-option-preview'
 import { boundJournalPromptBody } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
+// FORK(prompt-whole-command) begin: what the added prompt fields need
+import {
+  promptCharacterCut,
+  promptInputJson
+} from '../../../../shared/agent-session/journal/agent-session-journal-prompt-facts'
+import { MAX_TOOL_DETAIL_LENGTH } from '../../../../shared/native-chat/tools/native-chat-tool-summary'
+// FORK(prompt-whole-command) end
 import { claudeRecord, claudeText } from './claude-structured-item-translation'
 import type { ClaudePendingPrompt } from '../permissions/claude-prompt-registry'
 import { encodeQuestionOptionId } from '../../../../shared/agent-session/requests/prompts/question-option-id'
@@ -49,7 +56,17 @@ export function claudePromptIdentity(input: {
 export function claudeApprovalItem(prompt: ClaudePendingPrompt): AgentJournalApprovalItem {
   const planSubject = isPlanApprovalSubject(prompt.subject) ? prompt.subject : null
   const detail = truncateToolDetail(planSubject?.text ?? formatToolInput(prompt.input))
+  // FORK(prompt-whole-command) begin: the call, and the cut of `detail`
+  // was: return boundJournalPromptBody({
+  const detailCut = promptCharacterCut(
+    'detail',
+    planSubject?.text ?? formatToolInput(prompt.input),
+    MAX_TOOL_DETAIL_LENGTH
+  )
   return boundJournalPromptBody({
+    toolCall: { id: prompt.toolUseId, inputJson: promptInputJson(prompt.input) },
+    ...(detailCut ? { cuts: [detailCut] } : {}),
+    // FORK(prompt-whole-command) end
     kind: 'approval',
     title: prompt.title ?? (planSubject ? 'Review proposed plan' : `Allow ${prompt.toolName}?`),
     ...(prompt.displayName ? { displayName: prompt.displayName } : {}),

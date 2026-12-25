@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
+// FORK(prompt-whole-command) begin: no cut here any more
+// was: import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
+// FORK(prompt-whole-command) end
 import type { ToolCallUpdate } from '../generated/acp-protocol.generated'
 import { readAcpPermissionRequest } from '../protocol/acp-permission-requests'
 import { acpPermissionPresentation } from '../requests/acp-timeline-requests'
@@ -73,7 +75,9 @@ function normalizeToolUpdate(update: ToolCallUpdate): ToolCallUpdate {
 }
 
 const APPROVAL_ACTION = /^Requesting approval to (.+)$/su
-const ACTION_MAX_CHARS = 512
+// FORK(prompt-whole-command) begin: the limit moved to the shared presentation
+// was: const ACTION_MAX_CHARS = 512
+// FORK(prompt-whole-command) end
 
 // Approvals are titled with the bare tool name; the command or path is only in this action line.
 function approvalRequest(method: string, params: unknown): AcpRequestPresentation | undefined {
@@ -87,8 +91,11 @@ function approvalRequest(method: string, params: unknown): AcpRequestPresentatio
     )
     .find(Boolean)
   return action
-    ? acpPermissionPresentation(params, sliceAtCodeUnitLimit(action, ACTION_MAX_CHARS))
-    : undefined
+    ? // FORK(prompt-whole-command) begin: the presentation cuts, and records the cut
+      // was: acpPermissionPresentation(params, sliceAtCodeUnitLimit(action, ACTION_MAX_CHARS))
+      acpPermissionPresentation(params, action)
+    : // FORK(prompt-whole-command) end
+      undefined
 }
 
 export const KIMI_ACP_DIALECT: AcpDialect = {
