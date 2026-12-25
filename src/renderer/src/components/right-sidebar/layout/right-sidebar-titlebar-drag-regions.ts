@@ -8,5 +8,7 @@ export const RIGHT_SIDEBAR_TOP_ACTIVITY_STRIP_PADDING = 8
 export const RIGHT_SIDEBAR_WINDOWS_TOP_ACTIVITY_STRIP_PADDING = 16
 
 // With desktop window chrome this strip opens the panel card, so status dots ring the card's surface.
+// FORK(plugin-panel-fill) begin: measure the tab strip without the action beside it
 export const RIGHT_SIDEBAR_WINDOWS_TOP_ACTIVITY_STRIP_CLASS_NAME =
-  'right-sidebar-activity-strip flex h-10 min-h-10 shrink-0 items-center border-b border-sidebar-border px-2 [--activity-bar-surface:var(--sidebar)]'
+  'right-sidebar-activity-strip flex h-10 min-h-10 min-w-0 flex-1 items-center overflow-hidden px-2 [--activity-bar-surface:var(--sidebar)]'
+// FORK(plugin-panel-fill) end

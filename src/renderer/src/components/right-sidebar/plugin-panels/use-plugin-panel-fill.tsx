@@ -12,8 +12,8 @@ import { PluginPanelFillButton } from './PluginPanelFillButton'
 type PluginPanelFill = {
   /** The panel card's place and width while it covers the workspace, or null at its sidebar width. */
   card: CSSProperties | null
-  /** The fill button, then the sidebar's own close button. */
-  buttonBeside: (closeButton: ReactNode) => ReactNode
+  /** The maximization control goes beside the active panel's navigation. */
+  button: ReactNode
 }
 
 /** The width in px of the activity strip at the window's side: `w-10` in the sidebar. */
@@ -121,11 +121,6 @@ export function usePluginPanelFill(
     : null
   return {
     card,
-    buttonBeside: (closeButton) => (
-      <>
-        <PluginPanelFillButton tabKey={shownPanel} fills={fills} />
-        {closeButton}
-      </>
-    )
+    button: shownPanel === null ? null : <PluginPanelFillButton tabKey={shownPanel} fills={fills} />
   }
 }

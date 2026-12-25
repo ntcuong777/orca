@@ -161,7 +161,15 @@ function RightSidebarInner(): React.JSX.Element {
 
   useCancelVaultSearchFocusOnPress(focusVaultSearch, setFocusVaultSearch)
 
-  const activityBarSideWidth = selectRightSidebarActivityBarWidth({ activityBarPosition })
+  // A shown plugin panel takes the panel space from RetainedPluginPanels, which sits outside the
+  // open/closed switch so a kept panel survives closing the sidebar. A pending shared-agent open
+  // takes the panel space instead, so the plugin panel is hidden (and kept if it opted in).
+  const showsPanels = rightSidebarOpen && !creatingWorktree && !pendingBot
+  const shownPluginPanel = shownPluginPanelTab(showsPanels, effectiveTab)
+  // FORK(plugin-panel-fill) begin: how the shown plugin panel covers the workspace
+  const panelFill = usePluginPanelFill(shownPluginPanel, activityBarPosition)
+  // FORK(plugin-panel-fill) end
+
   const { maxWidth, renderedWidth: renderedRightSidebarWidth } = useRightSidebarPanelWidth()
   const resizeHandleRef = useRef<HTMLDivElement | null>(null)
   const announceDraftWidth = useWidthReadout(resizeHandleRef)
@@ -171,14 +179,17 @@ function RightSidebarInner(): React.JSX.Element {
     minWidth: RIGHT_SIDEBAR_MIN_WIDTH,
     maxWidth,
     deltaSign: -1,
-    renderedExtraWidth: activityBarSideWidth,
+    renderedExtraWidth: selectRightSidebarActivityBarWidth({ activityBarPosition }),
     setWidth: setRightSidebarWidth,
     onDraftWidthChange: announceDraftWidth
   })
   const topActivityStripRef = useMeasuredWidth(setTopActivityStripWidth)
   // The grab continues 4 px past the handle into the panel; the workspace's scrollbars sit right at the seam.
   const seamBand = useRightSidebarSeamBand({
-    enabled: rightSidebarOpen,
+    // FORK(plugin-panel-fill) begin: the covered workspace has no resize seam
+    // was: enabled: rightSidebarOpen,
+    enabled: rightSidebarOpen && panelFill.card === null,
+    // FORK(plugin-panel-fill) end
     containerRef,
     handleRef: resizeHandleRef,
     startResize: onResizeStart
@@ -199,14 +210,6 @@ function RightSidebarInner(): React.JSX.Element {
     [containerRef]
   )
 
-  // A shown plugin panel takes the panel space from RetainedPluginPanels, which sits outside the
-  // open/closed switch so a kept panel survives closing the sidebar. A pending shared-agent open
-  // takes the panel space instead, so the plugin panel is hidden (and kept if it opted in).
-  const showsPanels = rightSidebarOpen && !creatingWorktree && !pendingBot
-  const shownPluginPanel = shownPluginPanelTab(showsPanels, effectiveTab)
-  // FORK(plugin-panel-fill) begin: how the shown plugin panel covers the workspace
-  const panelFill = usePluginPanelFill(shownPluginPanel, activityBarPosition)
-  // FORK(plugin-panel-fill) end
   const panelContent = rightSidebarOpen ? (
     <div className="flex flex-col flex-1 min-h-0 overflow-hidden scrollbar-sleek-parent">
       {pendingBot ? (
@@ -259,10 +262,7 @@ function RightSidebarInner(): React.JSX.Element {
     />
   ))
 
-  // FORK(plugin-panel-fill) begin: renamed, so the fill button can stand beside it below
-  // was: const closeButton = rightSidebarOpen ? (
-  const upstreamCloseButton = rightSidebarOpen ? (
-    // FORK(plugin-panel-fill) end
+  const closeButton = rightSidebarOpen ? (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
@@ -283,10 +283,6 @@ function RightSidebarInner(): React.JSX.Element {
     </Tooltip>
   ) : null
 
-  // FORK(plugin-panel-fill) begin: the fill button, then the upstream button
-  const closeButton = panelFill.buttonBeside(upstreamCloseButton)
-  // FORK(plugin-panel-fill) end
-
   const topActivityBarProps = {
     hasDesktopWindowChrome,
     topActivityStripRef,
@@ -295,6 +291,9 @@ function RightSidebarInner(): React.JSX.Element {
     onSelectTab: selectActivityTab,
     checksStatus,
     closeButton,
+    // FORK(plugin-panel-fill) begin: the active plugin supplies its maximize control
+    panelAction: panelFill.button,
+    // FORK(plugin-panel-fill) end
     activityBarPosition,
     onChangeActivityBarPosition: setActivityBarPosition,
     arrangementItems: orderedItems,
@@ -356,7 +355,13 @@ function RightSidebarInner(): React.JSX.Element {
                 {tabTitle}
               </span>
               <TooltipProvider>
-                <div className="flex items-center">{closeButton}</div>
+                {/* FORK(plugin-panel-fill) begin: side layout keeps its control beside Close
+                    was: <div className="flex items-center">{closeButton}</div> */}
+                <div className="flex shrink-0 items-center">
+                  {panelFill.button}
+                  {closeButton}
+                </div>
+                {/* FORK(plugin-panel-fill) end */}
               </TooltipProvider>
             </div>
           )}

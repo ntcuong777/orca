@@ -34,10 +34,16 @@ export function RightSidebarTopActivityBar({
   arrangementItems,
   hiddenActiveItem,
   isBotPage = false,
-  placement = 'titlebar'
+  placement = 'titlebar',
+  // FORK(plugin-panel-fill) begin: optional control from the active plugin panel
+  panelAction
+  // FORK(plugin-panel-fill) end
 }: {
   /** With desktop window chrome the tabs leave the titlebar for the top of the panel card. */
   placement?: 'titlebar' | 'card'
+  // FORK(plugin-panel-fill) begin
+  panelAction?: React.ReactNode
+  // FORK(plugin-panel-fill) end
   arrangementItems: ActivityBarItem[]
   hiddenActiveItem?: ActivityBarItem
   isBotPage?: boolean
@@ -110,20 +116,25 @@ export function RightSidebarTopActivityBar({
     <ContextMenu onOpenChange={setContextMenuOpen}>
       {hasDesktopWindowChrome ? (
         <TooltipProvider>
-          <ContextMenuTrigger
-            asChild
-            onContextMenu={contextPlugin.onContextMenu}
-            onPointerDown={contextPlugin.onPointerDown}
-          >
-            <div
-              ref={topActivityStripRef}
-              className={RIGHT_SIDEBAR_WINDOWS_TOP_ACTIVITY_STRIP_CLASS_NAME}
+          {/* FORK(plugin-panel-fill) begin: keep the action clear of the window controls */}
+          <div className="flex shrink-0 items-center border-b border-sidebar-border">
+            <ContextMenuTrigger
+              asChild
+              onContextMenu={contextPlugin.onContextMenu}
+              onPointerDown={contextPlugin.onPointerDown}
             >
-              {/* Keep navigation in the body so custom desktop titlebars remain visually native and uncrowded. */}
-              <div className={cn('flex min-w-0 flex-1 shrink items-center', pillGap)}>{tabs}</div>
-              {overflowMenu}
-            </div>
-          </ContextMenuTrigger>
+              <div
+                ref={topActivityStripRef}
+                className={RIGHT_SIDEBAR_WINDOWS_TOP_ACTIVITY_STRIP_CLASS_NAME}
+              >
+                {/* Keep navigation in the body so custom desktop titlebars remain visually native and uncrowded. */}
+                <div className={cn('flex min-w-0 flex-1 shrink items-center', pillGap)}>{tabs}</div>
+                {overflowMenu}
+              </div>
+            </ContextMenuTrigger>
+            {panelAction && <div className="shrink-0 pr-1">{panelAction}</div>}
+          </div>
+          {/* FORK(plugin-panel-fill) end */}
         </TooltipProvider>
       ) : (
         <div className="flex h-(--app-header-height) min-h-(--app-header-height) items-center overflow-hidden border-b border-sidebar-border right-sidebar-header-inset right-sidebar-header-drag">
@@ -150,6 +161,9 @@ export function RightSidebarTopActivityBar({
                 RIGHT_SIDEBAR_HEADER_NO_DRAG_CLASS_NAME
               )}
             >
+              {/* FORK(plugin-panel-fill) begin: reserve chrome beside the measured strip */}
+              {panelAction}
+              {/* FORK(plugin-panel-fill) end */}
               {closeButton}
             </div>
           </TooltipProvider>

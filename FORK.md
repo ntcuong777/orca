@@ -24,11 +24,14 @@ only the marked places can conflict.
 
 ## plugin-panel-fill
 
-A plugin panel can cover the workspace: a button in the right sidebar's header, remembered per panel.
+A plugin panel can cover the workspace: a button in the right sidebar's top chrome, remembered per panel. With custom desktop titlebar controls, the button sits
+next to the panel's tabs.
 
 | File                                                                            | Marked places                                                                     |
 | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `src/renderer/src/components/right-sidebar/RightSidebar.tsx`                    | import, hook call, close button, fill button beside it, panel card, resize handle |
+| `src/renderer/src/components/right-sidebar/RightSidebar.tsx`                    | import, hook call, activity bar action, panel card, resize handle and seam |
+| `src/renderer/src/components/right-sidebar/activity-bar/right-sidebar-top-activity-bar.tsx` | panel action in either top layout |
+| `src/renderer/src/components/right-sidebar/layout/right-sidebar-titlebar-drag-regions.ts` | measured tab strip excludes the panel action |
 | `src/renderer/src/components/right-sidebar/layout/right-sidebar-panel-card.tsx` | the `fill` prop: argument, type, style                                            |
 
 Own files: `plugin-panels/PluginPanelFillButton.tsx` and `plugin-panels/use-plugin-panel-fill.tsx` beside
