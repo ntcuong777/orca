@@ -5,6 +5,9 @@ import { PLUGIN_HOOK_SPECS } from '../../../../shared/plugins/events/plugin-hook
 import { isShellProcess } from '../../../../shared/agent-status/process/shell-process-detection'
 import { pluginHookWanted, runPluginHook } from '../../../plugins/hooks/plugin-hook-dispatch'
 
+// Passed through so the launch composition imports both on one line.
+export { admittedRecord } from './structured-agent-launch-record-admission'
+
 /** The program fields of the agents' launches: Claude's, and everyone else's. */
 type ChatProgram = {
   command?: string

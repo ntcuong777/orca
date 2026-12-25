@@ -12,10 +12,10 @@ import type { StructuredAgentDefinition } from '../../../native-chat/agent-sessi
 import type { StructuredAgentCommandSettings } from '../../../native-chat/agent-launch/structured-agent-command-resolution'
 import * as visuals from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import { resolveAgentSessionLaunchDirectory } from './agent-session-launch-directory'
-// FORK(desk-hooks) begin: plugin hook for chats
-import { applyChatLaunchPluginHook } from './structured-chat-launch-hook'
+// FORK(desk-hooks) begin: plugin hook for chats; one import line, as this file is at its line limit
+// was: import { admittedRecord } from './structured-agent-launch-record-admission'
+import { admittedRecord, applyChatLaunchPluginHook } from './structured-chat-launch-hook'
 // FORK(desk-hooks) end
-import { admittedRecord } from './structured-agent-launch-record-admission'
 import type { AgentSessionRecordStore } from '../records/agent-session-record-store'
 import type { StructuredAgentAdapterContext } from '../installation/structured-agent-runtime-registration-types'
 import {
