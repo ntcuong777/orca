@@ -52,8 +52,8 @@ Methods whose capability is `none` need no capability but still need the plugin 
 | [`automation.create`](#automationcreate) | `automation:write` | worker | yes | 1.8 | Creates an automation that starts `agent` with `prompt` on `schedule`, even when the plugin is not running, with the person's settings for that agent; Orca's Automations page shows it as created by the plugin. |
 | [`automation.update`](#automationupdate) | `automation:write` | worker | yes | 1.8 | Changes an automation's name, prompt, schedule, time zone or whether it is enabled. Orca first asks the person about an automation this plugin did not create (or created before it was removed or disabled); if they decline or cannot be asked, or it changes while they are asked, nothing changes and `reason` says why. Orca also asks before a new prompt or schedule, or resuming, for any automation whose runs use extra agent settings the person chose. |
 | [`automation.delete`](#automationdelete) | `automation:write` | worker | yes | 1.8 | Deletes an automation. Orca first asks the person about an automation this plugin did not create (or created before it was removed or disabled); if they decline or cannot be asked, or it changes while they are asked, nothing changes and `reason` says why. |
-| [`panel.showTransient`](#panelshowtransient) | none | worker | yes | 1.10 | Shows this plugin’s declared panel over the current desktop view. |
-| [`panel.dismissTransient`](#paneldismisstransient) | none | worker | yes | 1.10 | Dismisses this plugin’s matching transient panel in the desktop view. |
+| [`panel.showTransient`](#panelshowtransient) | none | worker | yes | 1.10 | Shows this plugin’s declared panel over the current desktop view. Only that panel gets the open event with its handle and up to 32 KiB of optional input. |
+| [`panel.dismissTransient`](#paneldismisstransient) | none | worker | yes | 1.10 | Dismisses this plugin’s matching transient panel in its original window, and notifies that panel. |
 | [`agent.listSessions`](#agentlistsessions) | `history:read` | worker | no | 1.9 | Past agent sessions in Orca's Agent Session History on this computer (WSL distributions included on Windows), newest first: title, agent, workspace, branch, times, message and token counts, and whether an Orca terminal here runs it. Leaves out Antigravity IDE conversations and subagent transcripts, and never gives the conversation or file paths, though a title can be the start of its first message. `agent.resume` resumes one by its `sessionId`, for agents that resume by id. |
 | [`editor.readTypography`](#editorreadtypography) | none | worker, panel, editor | no | 1.6 | The font family, size, weight, line height, ligatures, word wrap and minimap Orca's file editor uses now, editor zoom included. `editor.typography.changed` reports each change after. |
 
@@ -379,18 +379,18 @@ Deletes an automation. Orca first asks the person about an automation this plugi
 
 ### `panel.showTransient`
 
-Shows this plugin’s declared panel over the current desktop view.
+Shows this plugin’s declared panel over the current desktop view. Only that panel gets the open event with its handle and up to 32 KiB of optional input.
 
 ```ts
-(params: { panelId: string }) => { ok: true }
+(params: { panelId: string; input?: JSON }) => { ok: true; handle: string }
 ```
 
 ### `panel.dismissTransient`
 
-Dismisses this plugin’s matching transient panel in the desktop view.
+Dismisses this plugin’s matching transient panel in its original window, and notifies that panel.
 
 ```ts
-(params: { panelId: string }) => { ok: true }
+(params: { panelId: string; handle: string }) => { ok: true }
 ```
 
 ### `agent.listSessions`

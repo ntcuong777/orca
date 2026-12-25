@@ -160,11 +160,13 @@ it('uses a single guest when its panel is requested in the sidebar and over the 
     </>
   )
   const view = render(tree(null))
+  const handle = '00000000-0000-4000-8000-000000000001'
   function request(kind: 'show-transient-panel' | 'dismiss-transient-panel') {
     act(() => {
       expect(
         handleTransientPluginPanelRequest({
-          kind,
+          ...(kind === 'show-transient-panel' ? { kind, input: { text: 'selection' } } : { kind }),
+          handle,
           requestId: 'test',
           pluginKey: 'samples.kept',
           panelId: 'panel'
@@ -186,11 +188,30 @@ it('uses a single guest when its panel is requested in the sidebar and over the 
   const sidebarGuest = frameOf(view.container, KEPT)
   expect(transientGuest.isConnected).toBe(false)
 
+  const send = vi.fn()
+  Object.defineProperty(sidebarGuest, 'send', { value: send })
+  sidebarGuest.tabIndex = 0
+  act(() => sidebarGuest.dispatchEvent(new Event('dom-ready')))
   request('show-transient-panel')
   expect(frameOf(view.container, KEPT)).toBe(sidebarGuest)
+  expect(document.activeElement).toBe(sidebarGuest)
+  expect(send).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({
+      event: 'plugin.push',
+      payload: { kind: 'transient', payload: { handle, open: true, input: { text: 'selection' } } }
+    })
+  )
   expect(readPanelEntry).toHaveBeenCalledTimes(2)
   request('dismiss-transient-panel')
   expect(frameOf(view.container, KEPT)).toBe(sidebarGuest)
+  expect(send).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({
+      event: 'plugin.push',
+      payload: { kind: 'transient', payload: { handle, open: false } }
+    })
+  )
 })
 // FORK(plugin-transient-panel) end
 

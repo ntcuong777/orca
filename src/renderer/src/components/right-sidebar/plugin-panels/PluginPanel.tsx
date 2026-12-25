@@ -21,6 +21,10 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 
+// FORK(plugin-transient-panel) begin
+import { useTransientPanelPresentation } from '../../plugins/transient-panel/transient-plugin-panel'
+// FORK(plugin-transient-panel) end
+
 type PluginPanelProps = {
   tabKey: string
   /** False while a kept panel is hidden behind another tab or a closed sidebar. */
@@ -74,6 +78,9 @@ function PluginPanel({
     !visible && (declarative || panelFrameKey === null || panelFrameKey !== shownFrameKey)
   // Why evict rather than remount: a hidden guest must stay the document the person last saw.
   const onGuestGone = visible ? remountGone : onEvict
+  // FORK(plugin-transient-panel) begin
+  const transient = useTransientPanelPresentation(tabKey)
+  // FORK(plugin-transient-panel) end
   const { onFrameLoad } = usePluginFrameHost({
     surface: 'panel',
     frameRef,
@@ -83,6 +90,10 @@ function PluginPanel({
     sessionToken: entry.status === 'ready' ? entry.sessionToken : null,
     onUnresponsive: markUnresponsive,
     onGuestGone,
+    // FORK(plugin-transient-panel) begin
+    transient,
+    transientFocus: true,
+    // FORK(plugin-transient-panel) end
     visible
   })
 

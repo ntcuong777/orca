@@ -12,10 +12,10 @@ import { dismissTransientPluginPanel, showTransientPluginPanel } from './transie
 export function handleTransientPluginPanelRequest(
   request: Extract<PluginViewRequest, { kind: 'show-transient-panel' | 'dismiss-transient-panel' }>
 ): PluginViewReply {
-  const { kind, panelId, pluginKey, requestId } = request
+  const { kind, panelId, pluginKey, requestId, handle } = request
   const tabKey = pluginPanelTabKey(pluginKey, panelId)
   if (kind === 'dismiss-transient-panel') {
-    return dismissTransientPluginPanel(tabKey)
+    return dismissTransientPluginPanel(tabKey, handle)
       ? { requestId, ok: true }
       : {
           requestId,
@@ -28,7 +28,13 @@ export function handleTransientPluginPanelRequest(
     .getState()
     .plugins.find((entry) => entry.pluginKey === pluginKey && isLivePlugin(entry))
   const panel = plugin?.panels.find((entry) => entry.id === panelId)
-  if (!panel || !showTransientPluginPanel(tabKey, panel.title)) {
+  const transientPanelHandle = panel
+    ? showTransientPluginPanel(tabKey, panel.title, {
+        handle,
+        ...(request.input === undefined ? {} : { input: request.input })
+      })
+    : null
+  if (!transientPanelHandle) {
     return {
       requestId,
       ok: false,
@@ -36,5 +42,5 @@ export function handleTransientPluginPanelRequest(
       message: 'The plugin popup is unavailable.'
     }
   }
-  return { requestId, ok: true }
+  return { requestId, ok: true, transientPanelHandle }
 }

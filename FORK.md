@@ -176,8 +176,13 @@ startup-query planner, and their tests. The Hermes catalog file owns the model I
 
 An approved worker can call `panel.showTransient` or `panel.dismissTransient` with its own
 declared `panelId`. The desktop presents one popup per window. It promotes an already mounted
-panel in place, or mounts it once at the app root. Dismissing returns focus to the prior control
-if it is still mounted. A panel can use its existing worker request bridge to dismiss itself.
+panel in place, or mounts it once at the app root. The result supplies a handle for dismissal in
+the window that opened it. Dismissing returns focus to the prior control if it still exists.
+
+The visible panel gets focus when its guest can receive input. Only the selected frame sees
+`orca.plugin.on('orca.panel.transient', listener)` with `{ handle, open: true, input? }` on show
+or `{ handle, open: false }` on dismissal. Late listeners receive the latest state. Pass the
+handle through the panel's existing worker bridge for `panel.dismissTransient`.
 
 Own files: `plugin-host-api-transient-panel.ts`, `plugin-host-transient-panel-bindings.ts`
 and its test, and `components/plugins/transient-panel/`. Integration points are marked

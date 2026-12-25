@@ -146,6 +146,9 @@ export type PluginViewReply =
       panel?: PluginViewDrawnPanel
       restored?: boolean
       lookingAt?: PluginWindowLookingAt
+      // FORK(plugin-transient-panel) begin
+      transientPanelHandle?: string
+      // FORK(plugin-transient-panel) end
     }
   // FORK(desk-hooks) end
   | { requestId: string; ok: false; code: string; message: string }

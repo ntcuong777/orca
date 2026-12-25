@@ -20,6 +20,10 @@ import {
 import { createPanelWatchdog } from '../../right-sidebar/plugin-panels/health/plugin-panel-watchdog'
 import { usePluginFrameThemeSync } from './use-plugin-panel-theme-revision'
 
+// FORK(plugin-transient-panel) begin
+import type { PluginTransientPanelOpen } from '../../../../../shared/plugins/workers/plugin-host-api-transient-panel'
+// FORK(plugin-transient-panel) end
+
 /** Wires one plugin frame (panel or editor, iframe or guest): message host, watchdog and live theme. */
 export function usePluginFrameHost(options: {
   surface: 'panel' | 'editor'
@@ -38,6 +42,10 @@ export function usePluginFrameHost(options: {
   onGuestGone?: () => void
   /** False while a kept panel is hidden: no pings, and nothing it sends counts as a user press. */
   visible?: boolean
+  // FORK(plugin-transient-panel) begin
+  transient?: PluginTransientPanelOpen | null
+  transientFocus?: boolean
+  // FORK(plugin-transient-panel) end
 }): { onFrameLoad: () => void } {
   const {
     surface,
@@ -171,6 +179,41 @@ export function usePluginFrameHost(options: {
     watchdog.start()
     return () => watchdog.stop()
   }, [frameKey, loadedFrameKey, visible, watchdog])
+
+  // FORK(plugin-transient-panel) begin: send only to this mounted frame, after it can receive IPC
+  const { transient, transientFocus } = options
+  const lastTransient = useRef<{ frameKey: string; handle: string } | null>(null)
+  useLayoutEffect(() => {
+    if (!frameKey || loadedFrameKey !== frameKey) {
+      return
+    }
+    const previous = lastTransient.current
+    const frame = getFrameWindow()
+    if (transient && frame) {
+      const element = frameRef.current
+      if (transientFocus && element && document.activeElement !== element) {
+        element.focus({ preventScroll: true })
+      }
+      frame.postMessage(
+        pluginEvent(FRAME_EVENTS.push, {
+          kind: 'transient',
+          payload: { ...transient, open: true }
+        }),
+        '*'
+      )
+      lastTransient.current = { frameKey, handle: transient.handle }
+    } else if (previous?.frameKey === frameKey && frame) {
+      frame.postMessage(
+        pluginEvent(FRAME_EVENTS.push, {
+          kind: 'transient',
+          payload: { handle: previous.handle, open: false }
+        }),
+        '*'
+      )
+      lastTransient.current = null
+    }
+  }, [frameKey, frameRef, getFrameWindow, loadedFrameKey, transient, transientFocus])
+  // FORK(plugin-transient-panel) end
 
   return { onFrameLoad: () => setLoadedFrameKey(frameKey) }
 }

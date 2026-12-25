@@ -24,6 +24,10 @@ import {
   PluginDeclarativeReloadedNotice
 } from './PluginDeclarativePanelNotices'
 
+// FORK(plugin-transient-panel) begin
+import { useTransientPanelPresentation } from '../../../plugins/transient-panel/transient-plugin-panel'
+// FORK(plugin-transient-panel) end
+
 type PluginDeclarativePanelProps = {
   tabKey: string
   panelId: string
@@ -131,12 +135,18 @@ export function PluginDeclarativePanel({
     send: onEvent,
     sendToGuest
   })
+  // FORK(plugin-transient-panel) begin
+  const transient = useTransientPanelPresentation(tabKey)
+  // FORK(plugin-transient-panel) end
   usePluginFrameHost({
     surface: 'panel',
     frameRef,
     frameKey,
     sessionToken,
     declarative: channel,
+    // FORK(plugin-transient-panel) begin: the hidden renderer receives events without taking focus
+    transient,
+    // FORK(plugin-transient-panel) end
     consumeHostActivation: consumePress,
     trackHostCall,
     onUnresponsive,

@@ -16,11 +16,14 @@ it('keeps one dialog and its draft until the owning panel dismisses it', () => {
   trigger.focus()
   const tabKey = 'plugin:samples.one/panel'
   const otherKey = 'plugin:samples.two/panel'
+  const presentation = { handle: '00000000-0000-4000-8000-000000000001' }
+  const next = { handle: '00000000-0000-4000-8000-000000000002' }
   const unregister = registerTransientPanelSlot(tabKey, dialog)
   try {
-    expect(showTransientPluginPanel(tabKey, 'One')).toBe(true)
-    expect(showTransientPluginPanel(tabKey, 'One')).toBe(true)
-    expect(showTransientPluginPanel(otherKey, 'Two')).toBe(false)
+    expect(showTransientPluginPanel(tabKey, 'One', presentation)).toBe(presentation.handle)
+    expect(showTransientPluginPanel(tabKey, 'One', next)).toBe(presentation.handle)
+    expect(showTransientPluginPanel(otherKey, 'Two', next)).toBeNull()
+    expect(dismissTransientPluginPanel(tabKey, next.handle)).toBe(false)
     expect(dismissTransientPluginPanel(otherKey)).toBe(false)
     expect(dialog.open).toBe(true)
     expect(dialog.firstChild).toBe(draft)

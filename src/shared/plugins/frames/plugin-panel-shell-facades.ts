@@ -1,6 +1,10 @@
 import { PLUGIN_EVENT_NAMES } from '../contributions/plugin-event-contribution'
 import { PLUGIN_PANEL_REQUEST_MAX_TIMEOUT_MS } from '../workers/plugin-panel-bridge-protocol'
 
+// FORK(plugin-transient-panel) begin
+import { PLUGIN_TRANSIENT_PANEL_EVENT } from '../workers/plugin-host-api-transient-panel'
+// FORK(plugin-transient-panel) end
+
 /**
  * Part of the frame shell's IIFE (plugin-panel-shell.ts), after `orca` exists: `orca.plugin`
  * (requests to and posts from the plugin's worker), `orca.storage`, `orca.settings`,
@@ -9,6 +13,24 @@ import { PLUGIN_PANEL_REQUEST_MAX_TIMEOUT_MS } from '../workers/plugin-panel-bri
  */
 export const PLUGIN_FRAME_FACADES_SCRIPT = `
   var domainEvents = ${JSON.stringify(PLUGIN_EVENT_NAMES)}
+  // FORK(plugin-transient-panel) begin: replay the exact frame's current popup state to late listeners
+  var transientEvent = ${JSON.stringify(PLUGIN_TRANSIENT_PANEL_EVENT)}
+  var transientPresentation
+  function onPanelMessage(event, fn) {
+    var name = String(event)
+    var subscription = listen(pluginListeners, name, fn)
+    var snapshot = transientPresentation
+    if (name !== transientEvent || !snapshot) return subscription
+    var disposed = false
+    Promise.resolve().then(function () {
+      if (!disposed && snapshot === transientPresentation) return fn(snapshot)
+    }).catch(function (e) { console.error(e) })
+    return Object.freeze({ dispose: function () {
+      disposed = true
+      subscription.dispose()
+    } })
+  }
+  // FORK(plugin-transient-panel) end
   var subscribed = new Set()
   var pluginListeners = new Map()
   var dataListeners = new Map()
@@ -39,7 +61,15 @@ export const PLUGIN_FRAME_FACADES_SCRIPT = `
   }
   function receivePush(p) {
     if (!p) return
-    if (p.kind === 'message') fire(pluginListeners, String(p.event), p.payload)
+    // FORK(plugin-transient-panel) begin: worker posts cannot impersonate the renderer lifecycle
+    // was: if (p.kind === 'message') fire(pluginListeners, String(p.event), p.payload)
+    if (p.kind === 'transient') {
+      transientPresentation = Object.freeze(p.payload)
+      fire(pluginListeners, transientEvent, transientPresentation)
+    } else if (p.kind === 'message' && p.event !== transientEvent) {
+      fire(pluginListeners, String(p.event), p.payload)
+    }
+    // FORK(plugin-transient-panel) end
     else if (p.kind === 'event') emit(String(p.event), p.payload)
     else if (p.kind === 'changed') fire(dataListeners, String(p.area), Object.freeze({ key: String(p.key) }))
   }
@@ -56,7 +86,10 @@ export const PLUGIN_FRAME_FACADES_SCRIPT = `
       }
       return call('plugin.request', params, { signal: o.signal }).then(pick('output'))
     },
-    on: function (event, fn) { return listen(pluginListeners, String(event), fn) }
+    // FORK(plugin-transient-panel) begin
+    // was: on: function (event, fn) { return listen(pluginListeners, String(event), fn) }
+    on: onPanelMessage
+    // FORK(plugin-transient-panel) end
   })
   orca.storage = Object.freeze({
     get: function (key) {

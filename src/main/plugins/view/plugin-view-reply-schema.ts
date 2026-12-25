@@ -9,6 +9,10 @@ import {
 import { pluginWindowLookingAtSchema } from '../../../shared/plugins/workers/plugin-host-api-looking-at'
 // FORK(desk-hooks) end
 
+// FORK(plugin-transient-panel) begin: the handle of the panel actually shown
+import { transientPanelHandleSchema } from '../../../shared/plugins/workers/plugin-host-api-transient-panel'
+// FORK(plugin-transient-panel) end
+
 const rectSchema = lazyZodSchema(() =>
   z.object({
     x: z.number().finite(),
@@ -45,6 +49,9 @@ export const pluginViewReplySchema: z.ZodType<PluginViewReply> = lazyZodSchema((
       // FORK(desk-hooks) begin: the answer of `read-looking-at`
       lookingAt: pluginWindowLookingAtSchema.optional(),
       // FORK(desk-hooks) end
+      // FORK(plugin-transient-panel) begin
+      transientPanelHandle: transientPanelHandleSchema.optional(),
+      // FORK(plugin-transient-panel) end
       restored: z.boolean().optional()
     }),
     z.object({

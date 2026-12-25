@@ -151,10 +151,10 @@ HTML panels and custom editors get these CSS variables from Orca's active theme 
   `(params: { automationId: string; name?: string; prompt?: string; schedule?: string; timezone?: string; enabled?: boolean }) => { updated: boolean; reason?: "cancelled" | "consent-unavailable" | "changed" }`
 - `automation.delete` (capability `automation:write`; worker; since 1.8): Deletes an automation. Orca first asks the person about an automation this plugin did not create (or created before it was removed or disabled); if they decline or cannot be asked, or it changes while they are asked, nothing changes and `reason` says why.
   `(params: { automationId: string }) => { deleted: boolean; reason?: "cancelled" | "consent-unavailable" | "changed" }`
-- `panel.showTransient` (no capability; worker; since 1.10): Shows this plugin’s declared panel over the current desktop view.
-  `(params: { panelId: string }) => { ok: true }`
-- `panel.dismissTransient` (no capability; worker; since 1.10): Dismisses this plugin’s matching transient panel in the desktop view.
-  `(params: { panelId: string }) => { ok: true }`
+- `panel.showTransient` (no capability; worker; since 1.10): Shows this plugin’s declared panel over the current desktop view. Only that panel gets the open event with its handle and up to 32 KiB of optional input.
+  `(params: { panelId: string; input?: JSON }) => { ok: true; handle: string }`
+- `panel.dismissTransient` (no capability; worker; since 1.10): Dismisses this plugin’s matching transient panel in its original window, and notifies that panel.
+  `(params: { panelId: string; handle: string }) => { ok: true }`
 - `agent.listSessions` (capability `history:read`; worker; since 1.9): Past agent sessions in Orca's Agent Session History on this computer (WSL distributions included on Windows), newest first: title, agent, workspace, branch, times, message and token counts, and whether an Orca terminal here runs it. Leaves out Antigravity IDE conversations and subagent transcripts, and never gives the conversation or file paths, though a title can be the start of its first message. `agent.resume` resumes one by its `sessionId`, for agents that resume by id.
   `(params?: { workspaceId?: string; limit?: number }) => { sessions: { sessionId: string; agent: string; title: string; workspaceId: string | null; hostId: string; branch: string | null; createdAt: number | null; updatedAt: number; messageCount: number; totalTokens: number; running: boolean }[]; truncated: boolean }`
 - `editor.readTypography` (no capability; worker, panel, editor; since 1.6): The font family, size, weight, line height, ligatures, word wrap and minimap Orca's file editor uses now, editor zoom included. `editor.typography.changed` reports each change after.

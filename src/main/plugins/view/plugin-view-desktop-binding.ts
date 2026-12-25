@@ -22,6 +22,10 @@ import {
 import { setPluginHostRendererRequest } from './plugin-host-renderer-actions'
 import { requestPluginViewFromRenderer } from './plugin-view-renderer-relay'
 
+// FORK(plugin-transient-panel) begin
+import { createTransientPanelRouter } from './plugin-transient-panel-routing'
+// FORK(plugin-transient-panel) end
+
 const HOST_ACTION_TIMEOUT_MS = 10_000
 
 /** Guest console lines into plugin logs, and `plugins.open` / `plugins.shot` for the desktop
@@ -49,14 +53,24 @@ export function bindPluginDesktopViews(
     }
     return entry.window.webContents
   }
+  // FORK(plugin-transient-panel) begin: bind each handle to the window that presented it
+  const routeTransientPanel = createTransientPanelRouter(() => {
+    const window = focusedFullWindow()
+    if (!window || isAppWindowRendererCrashed(window)) {
+      return null
+    }
+    const contents = window.window.webContents
+    return {
+      windowId: contents.id,
+      request: (body) => requestPluginViewFromRenderer(contents, body, HOST_ACTION_TIMEOUT_MS),
+      onGone: (forget) => contents.once('destroyed', forget)
+    }
+  })
+  // FORK(plugin-transient-panel) end
   setPluginHostRendererRequest(async (body) => {
     // FORK(plugin-transient-panel) begin
     if (body.kind === 'show-transient-panel' || body.kind === 'dismiss-transient-panel') {
-      const window = focusedFullWindow()
-      if (!window || isAppWindowRendererCrashed(window)) {
-        throw new Error('Orca cannot reach the active desktop window.')
-      }
-      return requestPluginViewFromRenderer(window.window.webContents, body, HOST_ACTION_TIMEOUT_MS)
+      return routeTransientPanel(body)
     }
     // FORK(plugin-transient-panel) end
     let key: string = MAIN_WINDOW_KEY

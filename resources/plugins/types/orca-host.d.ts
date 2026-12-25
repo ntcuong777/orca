@@ -274,15 +274,15 @@ declare module 'orca/host' {
       result: { deleted: boolean; reason?: "cancelled" | "consent-unavailable" | "changed" }
       surfaces: "worker"
     }
-    /** Shows this plugin’s declared panel over the current desktop view. Since host API 1.10. */
+    /** Shows this plugin’s declared panel over the current desktop view. Only that panel gets the open event with its handle and up to 32 KiB of optional input. Since host API 1.10. */
     "panel.showTransient": {
-      params: { panelId: string }
-      result: { ok: true }
+      params: { panelId: string; input?: JsonValue }
+      result: { ok: true; handle: string }
       surfaces: "worker"
     }
-    /** Dismisses this plugin’s matching transient panel in the desktop view. Since host API 1.10. */
+    /** Dismisses this plugin’s matching transient panel in its original window, and notifies that panel. Since host API 1.10. */
     "panel.dismissTransient": {
-      params: { panelId: string }
+      params: { panelId: string; handle: string }
       result: { ok: true }
       surfaces: "worker"
     }
