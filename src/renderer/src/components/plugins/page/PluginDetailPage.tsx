@@ -1,6 +1,8 @@
 import { SettingsBackButton } from '@/components/settings/navigation/SettingsBackButton'
 import { pluginDisplayText } from '../../../../../shared/plugins/plugin-display-text'
+// FORK(trusted-plugin) begin: import
 import { isSetupTrustedInstall } from '../../../../../shared/plugins/installation/plugin-setup-trusted'
+// FORK(trusted-plugin) end
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { BadgeCheck } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
@@ -67,6 +69,7 @@ type PluginDetailPageProps = {
 
 function sourceLabel(entry: PluginListEntry, t: Translate = translate): string | null {
   const source = entry.installed?.source
+  // FORK(trusted-plugin) begin: say that this computer's setup trusts it
   if (
     isSetupTrustedInstall({
       pluginKey: entry.pluginKey,
@@ -81,6 +84,7 @@ function sourceLabel(entry: PluginListEntry, t: Translate = translate): string |
       "Trusted by this computer's setup"
     )
   }
+  // FORK(trusted-plugin) end
   if (entry.installed?.bundled || source?.kind === 'bundled') {
     return t('auto.components.settings.PluginDetailPage.bundled', 'Bundled with Orca')
   }

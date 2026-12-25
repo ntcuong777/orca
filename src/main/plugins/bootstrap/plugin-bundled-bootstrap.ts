@@ -117,7 +117,10 @@ async function resolveBundlePath(root: string, path: string): Promise<string> {
   return resolvedPath
 }
 
+// FORK(trusted-plugin) begin: the setup list checks a copy the same way
+// was: async function bundledInstallIsIntact(
 export async function bundledInstallIsIntact(
+  // FORK(trusted-plugin) end
   pluginsDir: string,
   pluginKey: string,
   contentHash: string

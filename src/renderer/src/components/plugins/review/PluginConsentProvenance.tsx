@@ -96,9 +96,12 @@ export function PluginPublisherBadge(props: {
 export function PluginConsentProvenance(props: PluginConsentProvenanceProps): React.JSX.Element {
   const t = useTranslate()
   const { source } = props
+  // FORK(trusted-plugin) begin: a folder shows no commit
+  // was: const pinned = shortCommit(source?.resolvedCommit)
   // Why: a folder has no Git commit; what a setup install records there is its content hash.
   const commit = source?.kind === 'local-path' ? null : (source?.resolvedCommit ?? null)
   const pinned = shortCommit(commit)
+  // FORK(trusted-plugin) end
   return (
     <div className="flex items-center gap-1.5">
       {props.badge === false ? null : provenanceBadge(props, t)}
@@ -125,7 +128,10 @@ export function PluginConsentProvenance(props: PluginConsentProvenanceProps): Re
                   'Local folder — no commit'
                 )
               }
+              // FORK(trusted-plugin) begin: a folder shows no commit
+              // was: fullValue={source.resolvedCommit ?? undefined}
               fullValue={commit ?? undefined}
+              // FORK(trusted-plugin) end
             />
             {source.marketplace ? (
               <ProvenanceDetail

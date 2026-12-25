@@ -182,8 +182,11 @@ export async function initializeMainProcessPlugins(
       core,
       store,
       pluginService,
+      // FORK(trusted-plugin) begin: the settings subscription is undone with the rest
+      // was: bundledPluginRoot
       bundledPluginRoot,
       (undo) => rollbacks.push(undo)
+      // FORK(trusted-plugin) end
     )
     rollbacks.push(
       killListService.onChanged(() => {

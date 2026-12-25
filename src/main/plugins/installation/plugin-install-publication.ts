@@ -7,10 +7,12 @@ import {
   upsertPluginLock,
   type PluginLockEntry
 } from '../../../shared/plugins/installation/plugin-install-lockfile'
+// FORK(trusted-plugin) begin: import
 import {
   hasSetupTrustedMark,
   recordedPluginInstall
 } from '../../../shared/plugins/installation/plugin-setup-trusted'
+// FORK(trusted-plugin) end
 import {
   readPluginCurrentPointer,
   restorePluginCurrentPointer,
@@ -46,6 +48,8 @@ export async function publishPluginInstall(input: {
       ? legacyLockEntry
       : null
   // Same-byte reinstalls preserve immutable provenance; interrupted source changes must not appear published.
+  // FORK(trusted-plugin) begin: the person's install replaces a setup record
+  // was: const publishedEntry = existingProvenance ?? legacyCurrentEntry ?? input.entry
   const recordedEntry = existingProvenance ?? legacyCurrentEntry
   // Why: a setup record goes when this computer's list drops it, so an install of the same bytes by
   // the person must replace it.
@@ -54,13 +58,17 @@ export async function publishPluginInstall(input: {
     hasSetupTrustedMark(recordedPluginInstall(recordedEntry)) &&
     !hasSetupTrustedMark(recordedPluginInstall(input.entry))
   const publishedEntry = replacesSetupRecord ? input.entry : (recordedEntry ?? input.entry)
+  // FORK(trusted-plugin) end
   const policyError = pluginInstallPolicyError(publishedEntry)
   if (policyError) {
     throw new Error(policyError)
   }
   const nextLock = upsertPluginLock(currentLock, publishedEntry)
   // Provenance repairs crashes between pointer and global-index publication.
+  // FORK(trusted-plugin) begin: the person's install replaces a setup record
+  // was: if (!existingProvenance) {
   if (!existingProvenance || replacesSetupRecord) {
+    // FORK(trusted-plugin) end
     await writePluginInstallProvenance(input.pluginDir, publishedEntry)
   }
   const currentPolicyError = pluginInstallPolicyError(publishedEntry)

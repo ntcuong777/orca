@@ -31,12 +31,12 @@ that one file. The Nix package reads its version from there.
 A plugin panel can cover the workspace: a button in the right sidebar's top chrome, remembered per panel. With custom desktop titlebar controls, the button sits
 next to the panel's tabs.
 
-| File                                                                                        | Marked places                                                              |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `src/renderer/src/components/right-sidebar/RightSidebar.tsx`                                | import, hook call, activity bar action, panel card, resize handle and seam |
-| `src/renderer/src/components/right-sidebar/activity-bar/right-sidebar-top-activity-bar.tsx` | panel action in either top layout                                          |
-| `src/renderer/src/components/right-sidebar/layout/right-sidebar-titlebar-drag-regions.ts`   | measured tab strip excludes the panel action                               |
-| `src/renderer/src/components/right-sidebar/layout/right-sidebar-panel-card.tsx`             | the `fill` prop: argument, type, style                                     |
+| File                                                                            | Marked places                                                                     |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `src/renderer/src/components/right-sidebar/RightSidebar.tsx`                    | import, hook call, activity bar action, panel card, resize handle and seam |
+| `src/renderer/src/components/right-sidebar/activity-bar/right-sidebar-top-activity-bar.tsx` | panel action in either top layout |
+| `src/renderer/src/components/right-sidebar/layout/right-sidebar-titlebar-drag-regions.ts` | measured tab strip excludes the panel action |
+| `src/renderer/src/components/right-sidebar/layout/right-sidebar-panel-card.tsx` | the `fill` prop: argument, type, style                                            |
 
 Own files: `plugin-panels/PluginPanelFillButton.tsx` and `plugin-panels/use-plugin-panel-fill.tsx` beside
 `RightSidebar.tsx`, and `src/renderer/src/store/plugins/navigation/plugin-panel-fill.ts` with its test.
@@ -179,20 +179,36 @@ startup-query planner, and their tests. The Hermes catalog file owns the model I
 
 ## trusted-plugin
 
-A plugin copy that this computer's setup trusts (the root-owned `/etc/orca/trusted-plugins.json`, Linux only) may
-call proposed host methods, as a development folder may. The right comes from what the list said in this run,
-never from the lockfile alone, which the person's programs can write. The methods stay behind their capabilities.
+A plugin copy that this computer's setup trusts (the root-owned `/etc/orca/trusted-plugins.json`, Linux only) is
+installed and approved without a question, and may call proposed host methods, as a development folder may. That
+right comes from what the list said in this run, never from the lockfile alone, which the person's programs can
+write. The methods stay behind their capabilities.
 
-| File                                                                    | Marked places                                 |
-| ----------------------------------------------------------------------- | --------------------------------------------- |
-| `src/main/plugins/discovery/plugin-discovery.ts`                        | import, `setupTrusted`, the installed results |
-| `src/main/plugins/runtime/plugin-service-host-call.ts`                  | import, `allowProposed`                       |
-| `src/main/plugins/workers/worker-admission/plugin-worker-spawn-spec.ts` | import, `allowProposed`, the spec comparison  |
-| `src/main/plugins/workers/worker-admission/plugin-resident-worker.ts`   | the approved revision                         |
+| File                                                                     | Marked places                                                   |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `src/main/plugins/bootstrap/plugin-bundled-bootstrap-coordinator.ts`     | the `afterBootstrap` option and its call                        |
+| `src/main/plugins/bootstrap/plugin-bundled-bootstrap.ts`                 | `bundledInstallIsIntact` exported                               |
+| `src/main/plugins/cli/plugin-cli-update.ts`                              | import, a setup install is pinned                               |
+| `src/main/plugins/discovery/plugin-discovery.ts`                         | import, `setupTrusted`, the installed results                   |
+| `src/main/plugins/installation/plugin-install-publication.ts`            | import, the person's install replaces a setup record            |
+| `src/main/plugins/installation/plugin-install-staging.ts`                | imports, removal and write rights of copies                     |
+| `src/main/plugins/installation/plugin-removal.ts`                        | imports, `retireSetupTrustedPlugin`, `removeLockEntry`, removal |
+| `src/main/plugins/installation/plugin-uninstall.ts`                      | imports, a removed setup plugin stays off                       |
+| `src/main/plugins/runtime/plugin-service-host-call.ts`                   | import, `allowProposed`                                         |
+| `src/main/plugins/workers/worker-admission/plugin-resident-worker.ts`    | the approved revision                                           |
+| `src/main/plugins/workers/worker-admission/plugin-worker-spawn-spec.ts`  | import, `allowProposed`, the spec comparison                    |
+| `src/main/startup/plugin-startup/lazy-bundled-plugin-bootstrap.ts`       | imports, the setup run and when it runs again                   |
+| `src/main/startup/plugin-startup/main-process-plugins.ts`                | the rollback argument                                           |
+| `src/renderer/src/components/plugins/page/PluginDetailPage.tsx`          | import, the source label                                        |
+| `src/renderer/src/components/plugins/review/PluginConsentProvenance.tsx` | no commit for a folder                                          |
 
-Own files: `discovery/plugin-setup-vouched.ts` and
-`src/main/startup/plugin-startup/setup-trusted-plugin-proposed.test.ts`. The setup list itself is in
-the `plugin-setup-trusted*` files; the upstream lines that install and remove its plugins carry no marks yet.
+Own files, all under `src/`: `main/plugins/bootstrap/plugin-setup-*`, `main/plugins/discovery/plugin-setup-vouched.ts`,
+`main/plugins/installation/plugin-removable-folders.ts`, `shared/plugins/installation/plugin-setup-trusted.ts`,
+`main/startup/plugin-startup/setup-trusted-plugin-*` and
+`renderer/src/components/plugins/review/plugin-consent-provenance.test.ts`.
+
+The string in `src/renderer/src/i18n/locales/en.json` takes no mark, as a generated file; `pnpm sync:localization-catalog`
+brings it back.
 
 ## plugin-transient-panel
 

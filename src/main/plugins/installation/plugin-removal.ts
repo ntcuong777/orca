@@ -1,14 +1,21 @@
+// FORK(trusted-plugin) begin: read-only copies go too
+// was: import { realpath, rm } from 'node:fs/promises'
 import { realpath } from 'node:fs/promises'
+// FORK(trusted-plugin) end
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { isQualifiedPluginKey } from '../../../shared/plugins/manifest/plugin-manifest'
 import { removePluginLock } from '../../../shared/plugins/installation/plugin-install-lockfile'
+// FORK(trusted-plugin) begin: import
 import {
   isSetupTrustedInstall,
   recordedPluginInstall
 } from '../../../shared/plugins/installation/plugin-setup-trusted'
+// FORK(trusted-plugin) end
 import { readPluginLockfile, writePluginLockfile } from './plugin-install-lockfile-store'
 import { serializePluginMutation } from './plugin-mutation-queue'
+// FORK(trusted-plugin) begin: import
 import { removePluginTree } from './plugin-removable-folders'
+// FORK(trusted-plugin) end
 import { assertPluginIsNotRequired } from './plugin-team-install-policy'
 
 type PluginRemovalInput = {
@@ -51,6 +58,7 @@ export async function retireBundledPlugin(input: PluginRemovalInput): Promise<bo
   })
 }
 
+// FORK(trusted-plugin) begin: retire a setup install
 /**
  * Removes a setup-trusted install that left this computer's list; any other source is left alone.
  * `keepData`: a development folder holds the key, so only the installed copy and its record go.
@@ -77,14 +85,19 @@ export async function retireSetupTrustedPlugin(
   })
 }
 
+// FORK(trusted-plugin) end
+// FORK(trusted-plugin) begin: why the order of removal
 // Why the data second: when the installed copy cannot be removed, the data must still be there.
+// FORK(trusted-plugin) end
 async function removePluginFiles(input: PluginRemovalInput): Promise<void> {
   await removeResolvedPluginDirectory(input.pluginsDir, input.pluginKey)
   await removeResolvedPluginDirectory(input.pluginsDataDir, input.pluginKey)
+  // FORK(trusted-plugin) begin: one function for the record, used by both removals
   await removeLockEntry(input)
 }
 
 async function removeLockEntry(input: PluginRemovalInput): Promise<void> {
+  // FORK(trusted-plugin) end
   await writePluginLockfile(
     input.pluginsDir,
     removePluginLock(await readPluginLockfile(input.pluginsDir), input.pluginKey)
@@ -106,7 +119,10 @@ async function removeResolvedPluginDirectory(rootDir: string, pluginKey: string)
   ) {
     throw new Error(`refusing to remove plugin path outside ${rootReal}`)
   }
+  // FORK(trusted-plugin) begin: read-only copies go too
+  // was: await rm(resolve(rootDir, pluginKey), { recursive: true, force: true })
   await removePluginTree(resolve(rootDir, pluginKey))
+  // FORK(trusted-plugin) end
 }
 
 async function realpathIfPresent(path: string): Promise<string | null> {

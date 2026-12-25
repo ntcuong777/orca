@@ -11,8 +11,10 @@ export class PluginBundledBootstrapCoordinator {
     refreshPlugins: () => Promise<void>
     /** Turns on shipped plugins that are content only; anything else waits for review. */
     approveContentPlugins?: (pluginKeys: readonly string[]) => Promise<void>
+    // FORK(trusted-plugin) begin: a step after the shipped plugins
     /** Runs after the shipped plugins, in the same queue: two runs never overlap. */
     afterBootstrap?: () => Promise<unknown>
+    // FORK(trusted-plugin) end
     bootstrap?: typeof bootstrapBundledPlugins
   }
   private pending: Promise<void> = Promise.resolve()
@@ -49,7 +51,9 @@ export class PluginBundledBootstrapCoordinator {
       await this.options.refreshPlugins()
     }
     await this.options.approveContentPlugins?.([...result.installed, ...result.unchanged])
+    // FORK(trusted-plugin) begin: a step after the shipped plugins
     await this.options.afterBootstrap?.()
+    // FORK(trusted-plugin) end
     return result
   }
 }
