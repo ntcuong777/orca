@@ -42,7 +42,7 @@ export function codexFileChangeApprovalDetail(changes: unknown): string | null {
     .map((file) => (files.length === 1 ? file.diff : `${file.path}\n${file.diff}`))
   // FORK(prompt-whole-command) begin: first, so that the bound below keeps it
   // was: return boundInlineText([summary, ...patches].join('\n\n'), {
-  const note = codexDroppedChangesNote(files.length, changes.length)
+  const note = codexDroppedChangesNote({ listed: files.length, total: changes.length })
   const parts = [...(note ? [note] : []), summary, ...patches]
   return boundInlineText(parts.join('\n\n'), {
     // FORK(prompt-whole-command) end

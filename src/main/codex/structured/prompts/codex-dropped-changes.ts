@@ -5,7 +5,8 @@ const DROPPED_CHANGES_NOTE =
   /^\[Orca: (\d+) of (\d+) changes have no path and are left out\](?:\n|$)/u
 
 /** The first line of a file change approval text that leaves entries out; null when it has all. */
-export function codexDroppedChangesNote(listed: number, total: number): string | null {
+export function codexDroppedChangesNote(entries: { listed: number; total: number }): string | null {
+  const { listed, total } = entries
   return listed < total
     ? `[Orca: ${total - listed} of ${total} changes have no path and are left out]`
     : null
