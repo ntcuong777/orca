@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { boundJournalPromptText } from '../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
 import { HERMES_ACP_DIALECT } from '../acp-dialects/hermes-dialect'
 import type { AcpDialect } from '../acp-dialects/acp-dialect'
 import type { AcpToolTimeline } from '../timeline/acp-tool-timeline'
@@ -73,5 +74,27 @@ describe('what an ACP permission prompt says would run', () => {
       ]
     })
     expect(body?.kind === 'approval' && body.toolCall?.inputJson?.length).toBe(131_072)
+  })
+
+  it('marks an announced input that Orca only kept a preview of', () => {
+    const preview = { truncated: true, byteLength: 40_000, digest: 'd', head: '{"command":"rm ' }
+    expect(card({ toolCallId: 'c', title: 'Run it' }, preview)).toMatchObject({
+      toolCall: { id: 'c', inputJson: '{"command":"rm ' },
+      cuts: [{ field: 'toolCall.inputJson', unit: 'bytes', kept: 15, total: 40_000 }]
+    })
+  })
+
+  it('says how much of a long plan it cut', () => {
+    const plan = {
+      planApproval: () => ({
+        kind: 'plan' as const,
+        text: boundJournalPromptText('p'.repeat(200_000))
+      })
+    }
+    expect(card({ toolCallId: 'c', title: 'Plan' }, undefined, plan)).toMatchObject({
+      cuts: expect.arrayContaining([
+        { field: 'subject.text', unit: 'bytes', kept: 131_072, total: 200_000 }
+      ])
+    })
   })
 })

@@ -49,6 +49,9 @@ import {
 } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-reasoning-row'
 import type { CodexRowAttribution } from '../background-work/codex-subagent-linkage'
 import { codexFileChangeApprovalDetail } from '../prompts/codex-file-change-approval-detail'
+// FORK(prompt-whole-command) begin: marks a cut command
+import { boundInlineText } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
+// FORK(prompt-whole-command) end
 
 export class CodexJournalItems {
   readonly ordinals = new CodexTurnOrdinals()
@@ -146,9 +149,12 @@ export class CodexJournalItems {
     )
     const command = readCodexJournalString(item, 'command')
     if (command) {
-      const boundedCommand = Buffer.from(command, 'utf8')
-        .subarray(0, MAX_CODEX_DETAIL_BYTES)
-        .toString('utf8')
+      // FORK(prompt-whole-command) begin: a cut command says its real size to the approval quoting it
+      // was: const boundedCommand = Buffer.from(command, 'utf8').subarray(0, MAX_CODEX_DETAIL_BYTES).toString('utf8')
+      const boundedCommand = boundInlineText(command, {
+        inlineHeadBytes: MAX_CODEX_DETAIL_BYTES
+      }).text
+      // FORK(prompt-whole-command) end
       this.details.set(itemKey, boundedCommand)
     }
     if (!translated.body) {

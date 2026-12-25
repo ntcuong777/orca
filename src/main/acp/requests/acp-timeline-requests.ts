@@ -34,7 +34,11 @@ import {
   withPromptCuts
 } from '../../../shared/agent-session/journal/agent-session-journal-prompt-facts'
 import { MAX_TOOL_DETAIL_LENGTH } from '../../../shared/native-chat/tools/native-chat-tool-summary'
-import { boundJournalPromptInput } from '../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
+import {
+  boundJournalPromptInput,
+  journalMarkedTextCut
+} from '../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
+import { withAnnouncedPromptInput } from './acp-announced-prompt-input'
 // FORK(prompt-whole-command) end
 
 /** `call` reads the running call the request names; it and `dialect` fill in a request with no title. */
@@ -90,7 +94,9 @@ export function acpPermissionPresentation(
         },
         [
           promptCharacterCut('description', said, REASON_MAX_CHARS),
-          promptCharacterCut('detail', formatToolInput(input), MAX_TOOL_DETAIL_LENGTH)
+          promptCharacterCut('detail', formatToolInput(input), MAX_TOOL_DETAIL_LENGTH),
+          // A dialect bounds a long plan with a mark only.
+          plan ? journalMarkedTextCut('subject.text', plan.text) : null
         ]
       )
     ),
@@ -179,25 +185,6 @@ function toolInputDetail(input: unknown): string | null {
   const detail = truncateToolDetail(formatToolInput(input))
   return detail === '' || detail === '{}' || detail === '[]' ? null : detail
 }
-
-// FORK(prompt-whole-command) begin: the input of the call the request names
-function withAnnouncedPromptInput(
-  presentation: AcpRequestPresentation | undefined,
-  announced: () => unknown
-): AcpRequestPresentation | undefined {
-  const body = presentation?.body
-  if (body?.kind !== 'approval' || body.toolCall?.inputJson !== null) {
-    return presentation
-  }
-  const inputJson = promptInputJson(announced())
-  return inputJson === null
-    ? presentation
-    : {
-        ...presentation!,
-        body: boundJournalPromptInput({ ...body, toolCall: { ...body.toolCall, inputJson } })
-      }
-}
-// FORK(prompt-whole-command) end
 
 /** The running call a request names, with its whole input; undefined once it settled or its turn ended. */
 function runningCall(

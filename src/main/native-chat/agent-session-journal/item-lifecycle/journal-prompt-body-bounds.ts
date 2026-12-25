@@ -84,6 +84,24 @@ export function boundJournalPromptInput(body: AgentJournalApprovalItem): AgentJo
 
 const TRUNCATION_MARKER = /\n\[Orca: output truncated — (\d+) bytes total, digest [0-9a-f]+\]$/
 
+/** The cut of a text bounded earlier, read off its marker; null when it carries none. */
+export function journalMarkedTextCut(field: string, text: string): AgentJournalPromptCut | null {
+  const marker = TRUNCATION_MARKER.exec(text)
+  return marker
+    ? {
+        field,
+        unit: 'bytes',
+        kept: Buffer.byteLength(text.slice(0, marker.index), 'utf8'),
+        total: Number(marker[1])
+      }
+    : null
+}
+
+/** Lists in `cuts` every text of a prompt that was bounded with a marker only. */
+export function recordJournalPromptMarks(body: AgentJournalQuestionItem): AgentJournalQuestionItem {
+  return withPromptCuts(body, journalPromptCuts({ given: body, bounded: body }, ''))
+}
+
 /** A value as the provider gave it, beside what was kept of it. */
 type BoundedValue = { given: unknown; bounded: unknown }
 
@@ -94,17 +112,8 @@ function journalPromptCuts(
   field: string
 ): AgentJournalPromptCut[] {
   if (typeof bounded === 'string') {
-    const marker = TRUNCATION_MARKER.exec(bounded)
-    return marker
-      ? [
-          {
-            field,
-            unit: 'bytes',
-            kept: Buffer.byteLength(bounded.slice(0, marker.index), 'utf8'),
-            total: Number(marker[1])
-          }
-        ]
-      : []
+    const cut = journalMarkedTextCut(field, bounded)
+    return cut ? [cut] : []
   }
   if (Array.isArray(given) && Array.isArray(bounded)) {
     const dropped: AgentJournalPromptCut[] =

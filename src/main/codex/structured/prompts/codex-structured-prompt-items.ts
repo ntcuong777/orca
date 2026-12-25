@@ -10,9 +10,10 @@ import { boundInlineText } from '../../../native-chat/agent-session-journal/item
 // was: import { boundJournalPromptText } from '.../journal-prompt-body-bounds'
 import {
   boundJournalPromptBody,
-  boundJournalPromptText
+  boundJournalPromptText,
+  recordJournalPromptMarks
 } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
-import { codexPromptToolCall, codexQuestionCuts } from './codex-prompt-facts'
+import { codexPromptCall, codexQuestionCuts } from './codex-prompt-facts'
 // FORK(prompt-whole-command) end
 import {
   CODEX_APPROVAL_DECISIONS,
@@ -112,7 +113,7 @@ export function codexApprovalItem(
 ): AgentJournalApprovalItem {
   return boundJournalPromptBody({
     ...codexUnboundedApprovalItem(input),
-    toolCall: codexPromptToolCall(input)
+    ...codexPromptCall(input)
   })
 }
 
@@ -138,7 +139,11 @@ function codexUnboundedApprovalItem(input: {
       // was: each of these three values was bounded here, with `boundJournalPromptText`
       ...(reason ? { decisionReason: reason } : {}),
       ...(grantRoot ? { description: `Write access: ${grantRoot}` } : {}),
-      detail: codexFileChangeApprovalDetail(params.changes) ?? input.detail,
+      // With the changes unknown, the write root is all the card can show.
+      detail:
+        codexFileChangeApprovalDetail(params.changes) ??
+        input.detail ??
+        (grantRoot ? `Write access: ${grantRoot}` : null),
       // FORK(prompt-whole-command) end
       // Relayed worker approval cards do not carry description, so do not relay session-wide grantRoot writes.
       options: codexApprovalOptions(input.params, !grantRoot),
@@ -242,7 +247,10 @@ export function codexQuestionItems(input: {
       }
     })
   }
-  return items
+  // FORK(prompt-whole-command) begin: list the texts bounded above with a mark only
+  // was: return items
+  return items.map((item) => ({ ...item, body: recordJournalPromptMarks(item.body) }))
+  // FORK(prompt-whole-command) end
 }
 
 /** Codex flags "Other" on the question; its options carry only a label and description. */

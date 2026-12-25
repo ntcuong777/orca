@@ -8,6 +8,7 @@ import {
   CODEX_FILE_CHANGE_APPROVAL_METHOD,
   CODEX_MCP_ELICITATION_METHOD
 } from './codex-prompt-registry'
+import { journalMarkedTextCut } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
 
 function readParams(params: unknown): Record<string, unknown> {
   return typeof params === 'object' && params !== null ? (params as Record<string, unknown>) : {}
@@ -29,42 +30,42 @@ const CODEX_REQUEST_ONLY_KEYS = new Set([
   'availableDecisions'
 ])
 
-/** The id and raw input of the call a Codex approval request asks about. */
-export function codexPromptToolCall(input: {
+/** The id and raw input of the call a Codex approval request asks about, and the cut of an input
+ *  that came from the announced item. */
+export function codexPromptCall(input: {
   method: string
   params: unknown
   /** The command or changes of the announced item, as text. */
   detail: string | null
-}): AgentJournalPromptToolCall {
+}): { toolCall: AgentJournalPromptToolCall; cuts?: AgentJournalPromptCut[] } {
   const params = readParams(input.params)
   const id = readString(params, 'itemId')
   const identified = id ? { id } : {}
   if (input.method === CODEX_MCP_ELICITATION_METHOD) {
-    return { ...identified, inputJson: promptInputJson(readParams(params._meta).tool_params) }
+    const toolParams = readParams(params._meta).tool_params
+    return { toolCall: { ...identified, inputJson: promptInputJson(toolParams) } }
   }
   const request = Object.fromEntries(
     Object.entries(params).filter(([key]) => !CODEX_REQUEST_ONLY_KEYS.has(key))
   )
-  const named = [
-    request.command,
-    request.changes,
-    request.grantRoot,
-    request.networkApprovalContext
-  ].some((value) => promptInputJson(value) !== null)
   // Codex may leave the command or the changes to the item it announced, which `detail` holds.
-  const announcedKey = input.method === CODEX_FILE_CHANGE_APPROVAL_METHOD ? 'changes' : 'command'
+  const fileChange = input.method === CODEX_FILE_CHANGE_APPROVAL_METHOD
+  const announcedKey = fileChange ? 'changes' : 'command'
   const announced =
-    promptInputJson(request[announcedKey]) === null && input.detail
-      ? { [announcedKey]: input.detail }
-      : {}
+    promptInputJson(request[announcedKey]) === null && input.detail ? input.detail : null
+  const whole = announced === null ? request : { ...request, [announcedKey]: announced }
+  // A write root alone does not say what a file change would write.
+  const named = fileChange
+    ? [whole.changes]
+    : [whole.command, whole.changes, whole.grantRoot, whole.networkApprovalContext]
+  const known = named.some((value) => promptInputJson(value) !== null)
+  const cut = announced === null ? null : journalMarkedTextCut('toolCall.inputJson', announced)
   return {
-    ...identified,
-    inputJson:
-      named || Object.keys(announced).length > 0
-        ? promptInputJson({ ...request, ...announced })
-        : null
+    toolCall: { ...identified, inputJson: known ? promptInputJson(whole) : null },
+    ...(cut ? { cuts: [cut] } : {})
   }
 }
+
 /** What one question's card drops: questions of the whole request, and options of this question. */
 export function codexQuestionCuts(
   questions: readonly unknown[],

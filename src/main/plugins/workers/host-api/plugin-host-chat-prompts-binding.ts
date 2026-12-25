@@ -73,6 +73,33 @@ async function currentRequests(
     : currentRequests(rpc, sessionId, { ...read, cursor: piece.nextCursor, json, pieces })
 }
 
+/** One chat's waiting approvals. A chat that cannot be read is named, so the rest still arrive. */
+async function chatPrompts(
+  rpc: PluginRuntimeRpc,
+  { session, agent }: { session: string; agent: string | undefined }
+) {
+  try {
+    const prompts = (await currentRequests(rpc, session)).flatMap((item) =>
+      item.body.kind === 'approval'
+        ? [
+            {
+              chatSessionId: session,
+              ...(agent ? { agent } : {}),
+              itemId: item.itemId,
+              revision: item.revision,
+              ...(item.agentId ? { agentId: item.agentId } : {}),
+              ...('shortened' in item && item.shortened === true ? { shortened: true } : {}),
+              body: item.body
+            }
+          ]
+        : []
+    )
+    return { prompts, unread: [] }
+  } catch {
+    return { prompts: [], unread: [{ chatSessionId: session }] }
+  }
+}
+
 export const PLUGIN_CHAT_PROMPTS_HANDLERS = {
   'chat.readPrompts': bind(
     PLUGIN_CHAT_PROMPTS_API['chat.readPrompts'],
@@ -99,26 +126,11 @@ export const PLUGIN_CHAT_PROMPTS_HANDLERS = {
             : []
         }
       )
-      const prompts = await Promise.all(
-        waiting.map(async ({ session, agent }) =>
-          (await currentRequests(rpc, session)).flatMap((item) =>
-            item.body.kind === 'approval'
-              ? [
-                  {
-                    chatSessionId: session,
-                    ...(agent ? { agent } : {}),
-                    itemId: item.itemId,
-                    revision: item.revision,
-                    ...(item.agentId ? { agentId: item.agentId } : {}),
-                    ...('shortened' in item && item.shortened === true ? { shortened: true } : {}),
-                    body: item.body
-                  }
-                ]
-              : []
-          )
-        )
-      )
-      return { prompts: prompts.flat() }
+      const read = await Promise.all(waiting.map((chat) => chatPrompts(rpc, chat)))
+      return {
+        prompts: read.flatMap((chat) => chat.prompts),
+        unread: read.flatMap((chat) => chat.unread)
+      }
     }
   )
 } satisfies Record<string, BoundPluginHostMethod>

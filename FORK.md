@@ -203,20 +203,22 @@ longer stands in for the command. Plugin workers read waiting prompts with the p
 `chat.readPrompts` under `terminal:read`. The shape and the rules for a reader are in
 [docs/reference/permission-prompt-facts.md](docs/reference/permission-prompt-facts.md).
 
-| Marked place                                                            | Change                                         |
-| ----------------------------------------------------------------------- | ---------------------------------------------- |
-| `agent-session-journal-types.ts`, `-schemas.ts`                         | the new fields                                 |
-| `journal-prompt-body-bounds.ts`                                         | records every cut; bounds the input at 128 KiB |
-| `journal-domain-item-normalization.ts`                                  | a waiting approval gets the agent's words      |
-| `acp-timeline-requests.ts`, `acp-form-elicitation.ts`                   | keeps the input; records cuts                  |
-| `kimi-dialect.ts`, `antigravity-dialect.ts`                             | the presentation cuts, not the dialect         |
-| `claude-structured-prompt-items.ts`, `codex-structured-prompt-items.ts` | the call; Codex reason apart                   |
-| `plugin-host-api-looking-at.ts`, `plugin-host-looking-at-bindings.ts`   | adds `chat.readPrompts`                        |
+| Marked place                                                            | Change                                        |
+| ----------------------------------------------------------------------- | --------------------------------------------- |
+| `agent-session-journal-types.ts`, `-schemas.ts`                         | the new fields                                |
+| `journal-prompt-body-bounds.ts`                                         | records the cuts; bounds the input at 128 KiB |
+| `journal-domain-item-normalization.ts`                                  | a waiting approval gets the agent's words     |
+| `acp-timeline-requests.ts`, `acp-form-elicitation.ts`                   | keeps the input; records cuts                 |
+| `kimi-dialect.ts`, `antigravity-dialect.ts`                             | the presentation cuts, not the dialect        |
+| `claude-structured-prompt-items.ts`, `codex-structured-prompt-items.ts` | the call; Codex reason apart                  |
+| `codex-structured-journal-items.ts`                                     | a cut announced command carries its real size |
+| `plugin-host-api-looking-at.ts`, `plugin-host-looking-at-bindings.ts`   | adds `chat.readPrompts`                       |
 
 Own files: `agent-session-journal-prompt-facts.ts`, `journal-prompt-agent-words.ts`,
-`codex-prompt-facts.ts`, `plugin-host-api-chat-prompts.ts`, `plugin-host-chat-prompts-binding.ts` and
-their tests (`acp-permission-prompt-facts.test.ts`, `journal-prompt-cuts.test.ts`,
-`journal-prompt-agent-words.test.ts`, `plugin-host-chat-prompts-binding.test.ts`).
+`codex-prompt-facts.ts`, `acp-announced-prompt-input.ts`, `plugin-host-api-chat-prompts.ts`,
+`plugin-host-chat-prompts-binding.ts` and their tests (`acp-permission-prompt-facts.test.ts`, `journal-prompt-cuts.test.ts`,
+`journal-prompt-agent-words.test.ts`, `plugin-host-chat-prompts-binding.test.ts`,
+`claude-prompt-facts.test.ts`, `codex-prompt-announced-input.test.ts`, `codex-question-cuts.test.ts`).
 `docs/reference/plugin-host-api.md` is generated: run `pnpm generate:plugin-schemas`.
 
 To drop it: remove the marked blocks, delete the own files, and generate the plugin docs again.

@@ -20,6 +20,7 @@ The answer of `chat.readPrompts({ workspaceId })`. A paired client gets `body`, 
 
 ```json
 {
+  "unread": [],
   "prompts": [
     {
       "chatSessionId": "0b7c9c1e-5a0e-4f55-9a1d-3f2a6d9b8c11",
@@ -61,16 +62,30 @@ A cut prompt also has, in `body`:
 "cuts": [{ "field": "toolCall.inputJson", "unit": "bytes", "kept": 131072, "total": 200002 }]
 ```
 
-| Key                             | Meaning                                                                                                                                                                                                                       |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `toolCall.inputJson`            | The call's raw input as JSON text. `null`: the agent gave no command (no input, `{}`, or only blanks). No `toolCall` at all: Orca does not know (an older host, a form of an MCP server, a Pi dialog).                        |
-| `toolCall.id`                   | The provider's id of the call, when it gives one.                                                                                                                                                                             |
-| `titleByAgent`                  | The title is the agent's own words. Do not show it as the command.                                                                                                                                                            |
-| `description`, `decisionReason` | Why, as the provider says it. Codex's reason is in `decisionReason`, never in place of the command.                                                                                                                           |
-| `agentWords.text`               | The last text this agent wrote in this turn before the prompt, at most 2000 characters, cut from the front. A sub-agent's prompt has its own words or none; an ACP sub-agent's has none. It is the agent's claim, not a fact. |
-| `agentWords.stepSince`          | Another step finished between those words and the prompt.                                                                                                                                                                     |
-| `cuts[]`                        | Each cut Orca made: `field`, `unit` (`bytes`, `characters` or `entries`), `kept`, `total`. A cut `toolCall.inputJson` is no longer whole JSON: show it as text.                                                               |
-| `shortened` (on the item)       | A page copy was made smaller to fit. `agentSession.item` gives the whole item.                                                                                                                                                |
+| Key                             | Meaning                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toolCall.inputJson`            | The call's raw input as JSON text. `null`: Orca has no whole command to give (no input, `{}`, only blanks, or a Codex file change whose changes Orca does not know; `detail` then names the folder Codex wants to write). No `toolCall` at all: Orca does not know (an older host, a form of an MCP server, a Pi dialog). |
+| `toolCall.id`                   | The provider's id of the call, when it gives one.                                                                                                                                                                                                                                                                         |
+| `titleByAgent`                  | The title is the agent's own words. Do not show it as the command.                                                                                                                                                                                                                                                        |
+| `description`, `decisionReason` | Why, as the provider says it. Codex's reason is in `decisionReason`, never in place of the command.                                                                                                                                                                                                                       |
+| `agentWords.text`               | The last text this agent wrote in this turn before the prompt, at most 2000 characters, cut from the front. A sub-agent's prompt has its own words or none; an ACP sub-agent's has none. It is the agent's claim, not a fact.                                                                                             |
+| `agentWords.stepSince`          | Another step finished between those words and the prompt.                                                                                                                                                                                                                                                                 |
+| `cuts[]`                        | What Orca cut from the prompt: `field`, `unit` (`bytes`, `characters` or `entries`), `kept`, `total`. Any cut that names `toolCall.inputJson` means part of what would run is missing. A cut `toolCall.inputJson` may not be whole JSON: show it as text.                                                                 |
+| `shortened` (on the item)       | A page copy was made smaller to fit. `agentSession.item` gives the whole item.                                                                                                                                                                                                                                            |
+
+When `toolCall.inputJson` did not come whole from the request:
+
+- Codex may leave the command or the changes to the item it announced. Orca keeps 64 KiB of that
+  text. When it was longer, `cuts` names `toolCall.inputJson` and `detail`, counted in bytes of the
+  announced text, and the text ends with Orca's `output truncated` mark.
+- An ACP request may leave the input to the call it names. When Orca kept only a preview of that
+  call's input, `inputJson` is the preview and the cut counts the whole input. `detail` can be drawn
+  from the same preview, so its own `total` is not the input's size.
+- That announced ACP input is as Orca reads it, not always as sent: for Antigravity only the command
+  and folder of a command call, for Cline the commands joined, for Hermes a command or path rebuilt
+  from the call's text. No cut marks this.
+
+`unread` in the plugin answer names the waiting chats that could not be read. They still wait.
 
 A reader shows Allow only when it can show the whole of what would run: `toolCall.inputJson` is
 there, not `null`, no cut names it, and the item is not `shortened`.
