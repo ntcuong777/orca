@@ -14,7 +14,7 @@ import {
 /** Content hash by plugin key, for each plugins folder. */
 const vouchedCopies = new Map<string, ReadonlyMap<string, string>>()
 
-/** Replaces what the setup run vouched for in a plugins folder; true when that changed. */
+/** Replaces what the setup run vouched for; the next discovery reads it. True when it changed. */
 export function setVouchedSetupCopies(
   pluginsDir: string,
   copies: ReadonlyMap<string, string>
