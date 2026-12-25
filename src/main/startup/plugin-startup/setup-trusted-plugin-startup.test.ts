@@ -342,6 +342,7 @@ describe.skipIf(process.platform !== 'linux')('plugins this computer trusts', ()
     await expect(throughStore(0o41777)).rejects.toThrow('can be changed')
     owners = new Map([[join(root, 'etc'), { uid: 0, mode: 0o41775 }]])
     await expect(resolveRootOwned(listPath, host())).rejects.toThrow('can be changed')
+    await expect(resolveRootOwned('list.json', host())).rejects.toThrow('not an absolute path')
   })
 
   // Why skipped elsewhere: only NixOS has /etc/static, a root-owned chain into the real store.

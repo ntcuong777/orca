@@ -125,13 +125,16 @@ function isBelow(folder: string, path: string): boolean {
 }
 
 /**
- * The real file behind `path`. Throws unless only root can change it, every folder on the way to it
- * (from `/`), and every link followed, so also the folders that hold those links.
+ * The real file behind the absolute `path`. Throws unless only root can change it, every folder on
+ * the way to it (from `/`), and every link followed, so also the folders that hold those links.
  */
 export async function resolveRootOwned(
   path: string,
   host: SetupTrustHost = systemHost
 ): Promise<string> {
+  if (!isAbsolute(path)) {
+    throw new Error(`${path} is not an absolute path`)
+  }
   await assertRootOnly(sep, host)
   return walkRootOwned(sep, pathNames(path), MAX_LINK_HOPS, host)
 }
