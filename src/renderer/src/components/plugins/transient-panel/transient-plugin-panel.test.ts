@@ -30,6 +30,7 @@ it('keeps one dialog and its draft until the owning panel dismisses it', () => {
     expect(draft.value).toBe('My draft')
     expect(dismissTransientPluginPanel(tabKey)).toBe(true)
     expect(dialog.open).toBe(false)
+    expect(dismissTransientPluginPanel(tabKey, presentation.handle)).toBe(true)
     expect(document.activeElement).toBe(trigger)
   } finally {
     dismissTransientPluginPanel(tabKey)

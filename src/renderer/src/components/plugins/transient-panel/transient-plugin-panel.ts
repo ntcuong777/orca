@@ -90,8 +90,12 @@ export function showTransientPluginPanel(
 
 export function dismissTransientPluginPanel(tabKey: string, expectedHandle?: string): boolean {
   const { panel } = useTransientPluginPanel.getState()
+  // Escape may have already closed the dialog before its guest replies.
+  if (!panel) {
+    return true
+  }
   if (
-    panel?.tabKey !== tabKey ||
+    panel.tabKey !== tabKey ||
     (expectedHandle !== undefined && expectedHandle !== panel.presentation.handle)
   ) {
     return false

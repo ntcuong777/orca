@@ -66,7 +66,7 @@ export const PLUGIN_FRAME_FACADES_SCRIPT = `
     if (p.kind === 'transient') {
       transientPresentation = Object.freeze(p.payload)
       fire(pluginListeners, transientEvent, transientPresentation)
-    } else if (p.kind === 'message' && p.event !== transientEvent) {
+    } else if (p.kind === 'message' && String(p.event) !== transientEvent) {
       fire(pluginListeners, String(p.event), p.payload)
     }
     // FORK(plugin-transient-panel) end
