@@ -14,7 +14,8 @@ import {
 } from '../../plugins/bootstrap/plugin-setup-trusted-list'
 import {
   findTeamPluginBlock,
-  teamAllowsMemberPluginSource
+  teamAllowsMemberPluginSource,
+  teamDevelopmentPluginError
 } from '../../plugins/installation/plugin-team-install-policy'
 import type { PluginService } from '../../plugins/plugin-service'
 
@@ -51,8 +52,11 @@ export function createSetupTrustedPluginRun(input: {
       userDataPath: input.userDataPath,
       hostVersion,
       blockedPluginReason: killListReason,
+      // Why the settings too: discovery leaves out a folder that a team rule turns off.
       developmentFolderMayHold: (pluginKey) =>
-        developmentFolderMayHold(pluginService.getDiscovered(), pluginKey),
+        developmentFolderMayHold(pluginService.getDiscovered(), pluginKey) ||
+        (teamDevelopmentPluginError(pluginKey) !== null &&
+          store.getSettings().devPluginPaths.length > 0),
       beforeRetire: input.beforeRetire,
       afterRetire: input.afterRetire
     })
@@ -66,7 +70,12 @@ export function createSetupTrustedPluginRun(input: {
     }
     const present = new Set([...result.installed, ...result.unchanged])
     await approveSetupTrustedPlugins(
-      list.plugins.filter((plugin) => present.has(plugin.pluginKey)),
+      list.plugins
+        .filter((plugin) => present.has(plugin.pluginKey))
+        .map((plugin) => ({
+          ...plugin,
+          previousFingerprint: result.previousFingerprints.get(plugin.pluginKey)
+        })),
       {
         store,
         pluginService,

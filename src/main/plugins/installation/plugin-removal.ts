@@ -1,4 +1,4 @@
-import { realpath, rm } from 'node:fs/promises'
+import { realpath } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { isQualifiedPluginKey } from '../../../shared/plugins/manifest/plugin-manifest'
 import { removePluginLock } from '../../../shared/plugins/installation/plugin-install-lockfile'
@@ -8,6 +8,7 @@ import {
 } from '../../../shared/plugins/installation/plugin-setup-trusted'
 import { readPluginLockfile, writePluginLockfile } from './plugin-install-lockfile-store'
 import { serializePluginMutation } from './plugin-mutation-queue'
+import { removePluginTree } from './plugin-removable-folders'
 import { assertPluginIsNotRequired } from './plugin-team-install-policy'
 
 type PluginRemovalInput = {
@@ -66,7 +67,8 @@ export async function retireSetupTrustedPlugin(
       return false
     }
     if (input.keepData) {
-      await removeInstalledCopy(input)
+      await removeResolvedPluginDirectory(input.pluginsDir, input.pluginKey)
+      await removeLockEntry(input)
     } else {
       await input.beforeRemove?.()
       await removePluginFiles(input)
@@ -75,13 +77,14 @@ export async function retireSetupTrustedPlugin(
   })
 }
 
+// Why the data second: when the installed copy cannot be removed, the data must still be there.
 async function removePluginFiles(input: PluginRemovalInput): Promise<void> {
+  await removeResolvedPluginDirectory(input.pluginsDir, input.pluginKey)
   await removeResolvedPluginDirectory(input.pluginsDataDir, input.pluginKey)
-  await removeInstalledCopy(input)
+  await removeLockEntry(input)
 }
 
-async function removeInstalledCopy(input: PluginRemovalInput): Promise<void> {
-  await removeResolvedPluginDirectory(input.pluginsDir, input.pluginKey)
+async function removeLockEntry(input: PluginRemovalInput): Promise<void> {
   await writePluginLockfile(
     input.pluginsDir,
     removePluginLock(await readPluginLockfile(input.pluginsDir), input.pluginKey)
@@ -103,7 +106,7 @@ async function removeResolvedPluginDirectory(rootDir: string, pluginKey: string)
   ) {
     throw new Error(`refusing to remove plugin path outside ${rootReal}`)
   }
-  await rm(resolve(rootDir, pluginKey), { recursive: true, force: true })
+  await removePluginTree(resolve(rootDir, pluginKey))
 }
 
 async function realpathIfPresent(path: string): Promise<string | null> {

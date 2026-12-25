@@ -8,6 +8,12 @@ import { inspectPluginInstallTree } from '../installation/plugin-install-staging
 import type { PluginService } from '../plugin-service'
 import type { SetupTrustedPlugin } from './plugin-setup-trusted-list'
 
+/** A listed plugin that is installed, ready to be approved. */
+export type InstalledSetupPlugin = SetupTrustedPlugin & {
+  /** The consent fingerprint of the copy the record named before this run, if any. */
+  previousFingerprint?: string | undefined
+}
+
 type SetupTrustedApproval = {
   store: Store
   pluginService: PluginService
@@ -21,7 +27,7 @@ type SetupTrustedApproval = {
  * `disabledPlugins`, so a plugin the person turned off stays off.
  */
 export async function approveSetupTrustedPlugins(
-  plugins: readonly SetupTrustedPlugin[],
+  plugins: readonly InstalledSetupPlugin[],
   context: SetupTrustedApproval
 ): Promise<void> {
   await context.pluginService.whenReady()
@@ -43,7 +49,7 @@ export function developmentFolderMayHold(
 }
 
 async function approveSetupTrustedPlugin(
-  { pluginKey, sourcePath, contentHash }: SetupTrustedPlugin,
+  { pluginKey, sourcePath, contentHash, previousFingerprint }: InstalledSetupPlugin,
   { store, pluginService, hostVersion, forbiddenReason }: SetupTrustedApproval
 ): Promise<void> {
   const installed = pluginService.findValidPlugin(pluginKey)
@@ -99,11 +105,16 @@ async function approveSetupTrustedPlugin(
     return
   }
   // Why: while its manifest cannot be read, a development folder does not stand in for this copy,
-  // and the recorded approval may be the one the person gave that folder.
+  // and the recorded approval may be the one the person gave that folder. It is not when it names
+  // the copy installed before: an approval of a folder also names the folder.
   const unreadable = pluginService
     .getDiscovered()
     .filter((plugin) => isInvalidDiscoveredPlugin(plugin))
-  if (recorded !== undefined && developmentFolderMayHold(unreadable, pluginKey)) {
+  if (
+    recorded !== undefined &&
+    recorded !== previousFingerprint &&
+    developmentFolderMayHold(unreadable, pluginKey)
+  ) {
     console.warn(
       `[plugins] not approving ${pluginKey}: a development folder that may hold it cannot be read, and its approval is kept`
     )

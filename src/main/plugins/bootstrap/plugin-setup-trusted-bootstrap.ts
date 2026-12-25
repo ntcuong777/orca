@@ -29,12 +29,21 @@ type SetupTrustedBootstrap = {
   afterRetire: (pluginKey: string) => void | Promise<void>
 }
 
-type Outcome = 'installed' | 'unchanged'
+type Installed = {
+  outcome: 'installed' | 'unchanged'
+  /** The consent fingerprint of the copy the record named before this run, if any. */
+  previousFingerprint: string | undefined
+}
+
+export type SetupTrustedBootstrapResult = PluginBundledBootstrapResult & {
+  previousFingerprints: ReadonlyMap<string, string>
+}
 
 /** Installs what the list names and removes the setup installs it no longer names. */
 export async function bootstrapSetupTrustedPlugins(
   options: SetupTrustedBootstrap
-): Promise<PluginBundledBootstrapResult> {
+): Promise<SetupTrustedBootstrapResult> {
+  const previousFingerprints = new Map<string, string>()
   const result: PluginBundledBootstrapResult = {
     installed: [],
     unchanged: [],
@@ -48,7 +57,15 @@ export async function bootstrapSetupTrustedPlugins(
   }
   for (const plugin of list.plugins) {
     try {
-      result[await installListedPlugin(pluginsDir, plugin, options)].push(plugin.pluginKey)
+      const { outcome, previousFingerprint } = await installListedPlugin(
+        pluginsDir,
+        plugin,
+        options
+      )
+      result[outcome].push(plugin.pluginKey)
+      if (previousFingerprint !== undefined) {
+        previousFingerprints.set(plugin.pluginKey, previousFingerprint)
+      }
     } catch (error) {
       failed(plugin.pluginKey, error)
     }
@@ -82,14 +99,14 @@ export async function bootstrapSetupTrustedPlugins(
       failed(pluginKey, error)
     }
   }
-  return result
+  return { ...result, previousFingerprints }
 }
 
 async function installListedPlugin(
   pluginsDir: string,
   { pluginKey, sourcePath, contentHash }: SetupTrustedPlugin,
   { list, hostVersion, blockedPluginReason }: SetupTrustedBootstrap
-): Promise<Outcome> {
+): Promise<Installed> {
   return serializePluginMutation(pluginsDir, async () => {
     const locked = (await readPluginLockfile(pluginsDir)).plugins[pluginKey]
     // Why: an install from anywhere else is the person's choice; it is never replaced.
@@ -102,7 +119,7 @@ async function installListedPlugin(
       locked?.contentHash === contentHash &&
       (await bundledInstallIsIntact(pluginsDir, pluginKey, contentHash))
     ) {
-      return 'unchanged'
+      return { outcome: 'unchanged', previousFingerprint: locked.consentFingerprint }
     }
     const identity = { pluginKey }
     const source = await inspectPluginInstallTree({ rootDir: sourcePath, hostVersion, identity })
@@ -126,6 +143,6 @@ async function installListedPlugin(
     if (!installed.ok) {
       throw new Error(installed.error)
     }
-    return 'installed'
+    return { outcome: 'installed', previousFingerprint: locked?.consentFingerprint }
   })
 }

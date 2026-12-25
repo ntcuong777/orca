@@ -15,6 +15,10 @@ import {
   PLUGIN_COMMIT_PATTERN,
   type PluginLockEntry
 } from '../../../shared/plugins/installation/plugin-install-lockfile'
+import {
+  hasSetupTrustedMark,
+  recordedPluginInstall
+} from '../../../shared/plugins/installation/plugin-setup-trusted'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { verifyHashAddressedPluginContent } from '../artifacts/plugin-content-integrity'
 import { getUserPluginsDir } from '../discovery/plugin-discovery'
@@ -59,7 +63,10 @@ async function updateCandidate(
     case 'marketplace':
       return catalogUpdateCandidate(host, deps.catalogs, entry, settleDroppedCatalog)
     case 'local-path':
-      return localInstallCandidate(host, source.path)
+      // Why: the record names a store path, which may be collected, and the setup brings the next one.
+      return hasSetupTrustedMark(recordedPluginInstall(entry))
+        ? { status: 'pinned', reason: "This computer's setup installs and updates it." }
+        : localInstallCandidate(host, source.path)
     case 'git': {
       if (PLUGIN_COMMIT_PATTERN.test(source.ref)) {
         return {
