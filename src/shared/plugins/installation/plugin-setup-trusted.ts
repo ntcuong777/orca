@@ -2,7 +2,7 @@ import { splitQualifiedPluginKey } from '../catalog/plugin-marketplace'
 import type { PluginLockEntry } from './plugin-install-lockfile'
 import { LOCAL_PLUGIN_PUBLISHER } from './plugin-publisher-derivation'
 
-export const SETUP_TRUSTED_STORE_DIR = '/nix/store'
+const SETUP_TRUSTED_STORE_DIR = '/nix/store'
 
 /** What Orca recorded of an install, as the lockfile or the plugin list gives it. */
 export type RecordedPluginInstall = {
