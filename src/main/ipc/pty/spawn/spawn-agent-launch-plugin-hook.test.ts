@@ -13,7 +13,7 @@ vi.mock('../../../plugins/hooks/plugin-hook-dispatch', () => ({
   pluginHookWanted: () => true,
   runPluginHook: hook.run
 }))
-vi.mock('../provider/registry', () => ({
+vi.mock('../../../providers/pty/registry', () => ({
   getProvider: () => ({ probePtyLiveness: async () => hook.alive })
 }))
 vi.mock('../../../ai-vault/structured-sessions/structured-session-ownership', () => ({

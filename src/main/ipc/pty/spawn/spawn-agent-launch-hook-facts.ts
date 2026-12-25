@@ -3,7 +3,7 @@
 import { getConnectionExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { isRestoreSpawnIntent } from '../../../../shared/terminal/pty/admission/spawn-admission-contract'
 import { attachOnlyViewOf } from '../pane/attach-only-view'
-import { getProvider } from '../provider/registry'
+import { getProvider } from '../../../providers/pty/registry'
 
 export type AgentLaunchHookStart = {
   sessionId?: string

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PluginAgentStatusChangedPayload } from '../../../shared/plugins/events/plugin-events'
-import { agentStatusChangedPayloadSchema } from '../../../shared/plugins/events/plugin-events'
+import { PLUGIN_EVENT_PAYLOAD_SCHEMAS } from '../../../shared/plugins/events/plugin-events'
 import type { AgentSessionStatusSummary } from '../../../shared/agent-session/agent-session-wire'
 import {
   structuredPluginChatFacts,
@@ -43,7 +43,7 @@ describe('usage limit on agent.status.changed', () => {
   it('names a real limit with its reset time', () => {
     const event = withDeskAgentFacts(EVENT, terminalRow(LIMIT), {}, NOW)
     expect(event?.mainAgent?.usageLimit).toEqual({ resetsAt: Date.parse('2026-12-24T17:00:00Z') })
-    expect(agentStatusChangedPayloadSchema.parse(event)).toEqual(event)
+    expect(PLUGIN_EVENT_PAYLOAD_SCHEMAS['agent.status.changed'].parse(event)).toEqual(event)
   })
 
   it('says nothing for a rate limit that is no usage limit', () => {

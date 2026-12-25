@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, GitBranch } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AttachedWorktreeCards } from '@/components/sidebar/AttachedWorktreeCards'
@@ -52,6 +52,7 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
   bot,
   home,
   isActive,
+  isPreviewed = false,
   onOpen,
   dragIndex,
   rowRef,
@@ -60,11 +61,14 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
   alwaysExpanded = false,
   ignoreSleepingWorkers = false,
   onShortcutWorkersChange,
-  selection
+  selection,
+  asks
 }: {
   bot: Bot
   home: FolderWorkspace
   isActive: boolean
+  /** A held Previous/Next key is on this bot's card. */
+  isPreviewed?: boolean
   onOpen: () => void
   dragIndex?: number
   rowRef?: React.Ref<HTMLDivElement>
@@ -74,6 +78,7 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
   ignoreSleepingWorkers?: boolean
   onShortcutWorkersChange?: BotWindowEntryWorkersHandler
   selection?: BotSidebarRowSelection
+  asks?: number
 }): React.JSX.Element {
   // A disconnected server's row keeps its place in a drag but can't start one: nothing can save it.
   const offline = useBotHostOffline(bot.hostId)
@@ -106,6 +111,9 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
   const statuses = useLiveWorkspaceStatuses(workspaceIds)
   const liveCounts = countLiveBotWorkspaces(statuses.values())
   const lineLive = useBotLineLive(statuses)
+  const [frontRowShown, setFrontRowShown] = useState(false)
+  // The chat in front marks its own row, so the card marks itself only when that row is not listed.
+  const chatRowIsCurrent = isActive && !isPreviewed && frontRowShown
   const activeLineId = activeLine?.id ?? null
   // Its project lists the line too while Hide bot workspaces is off, so only unfold when the bot is its sole listing.
   const listedOnlyHere = useAppStoreKey(
@@ -132,14 +140,20 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
       <BotRow
         bot={bot}
         home={home}
-        isActive={isActive}
+        isActive={isActive && !chatRowIsCurrent}
         onOpen={onOpen}
+        asks={asks}
         windowMarkerKey={windowMarkerKey}
         windowMarkerCounts={liveCounts}
         dragHandle={dragIndex !== undefined && !offline}
         beginRename={beginRename}
         onBeginRenameConsumed={onBeginRenameConsumed}
-        selection={selection}
+        // A plain click also selects the card, which would draw as a second highlight beside the row's.
+        selection={
+          selection && chatRowIsCurrent && !selection.isBatchSelection
+            ? { ...selection, isMultiSelected: false }
+            : selection
+        }
         // A popped-out bot or down host's bot is its row alone, so it has nothing to fold.
         fold={
           alwaysExpanded || offline || windowMarkerKey
@@ -172,6 +186,7 @@ export const BotSidebarEntry = React.memo(function BotSidebarEntry({
             allowFold={!alwaysExpanded}
             onFoldBot={alwaysExpanded ? undefined : () => toggleCollapsedGroup(groupKey)}
             onOpen={onOpen}
+            onFrontRowShown={setFrontRowShown}
             onShortcutWorkersChange={onShortcutWorkersChange}
           />
         </div>
@@ -191,6 +206,7 @@ export function BotSidebarList({
   lineLive,
   onFoldBot,
   onOpen,
+  onFrontRowShown,
   allowFold = true,
   onShortcutWorkersChange
 }: {
@@ -203,6 +219,7 @@ export function BotSidebarList({
   lineLive: BotLineLive
   onFoldBot?: () => void
   onOpen: () => void
+  onFrontRowShown: (shown: boolean) => void
   allowFold?: boolean
   onShortcutWorkersChange?: BotWindowEntryWorkersHandler
 }): React.JSX.Element | null {
@@ -253,6 +270,7 @@ export function BotSidebarList({
         showOlder={showOlderChats}
         onToggleOlder={toggleOlderChats}
         onOpen={onOpen}
+        onFrontRowShown={onFrontRowShown}
         onShortcutWorkersChange={onShortcutWorkersChange}
       />
     )

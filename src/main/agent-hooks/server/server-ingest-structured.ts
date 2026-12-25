@@ -23,11 +23,17 @@ import {
 import { structuredStatusLegacyEvent } from './server-structured-status-row'
 import { childWorkBackgroundCommands } from '../../../shared/agent-status/lifecycle/agent-background-wait'
 import { AgentHookServerIngestTerminal } from './server-ingest-terminal'
+import { StructuredChildWork } from './structured-child-work'
 // FORK(desk-hooks) begin: import for the plugin chat facts
 import { structuredPluginChatFacts } from '../../../shared/plugins/events/plugin-chat-facts'
 // FORK(desk-hooks) end
 
 export abstract class AgentHookServerIngestStructured extends AgentHookServerIngestTerminal {
+  readonly structuredChildWork = new StructuredChildWork(
+    () => this.canonicalStatusStore,
+    this.canonicalSubjectsByPane
+  )
+
   withSavedStructuredStatusGroup(
     visit: (sink: StructuredAgentSessionStatusPublisher) => void
   ): void {

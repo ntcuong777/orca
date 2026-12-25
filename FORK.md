@@ -101,8 +101,7 @@ Orca's own automation starts; the Automations page says so and offers "Go on".
 | `main/plugins/workers/host-api/plugin-host-automation-bindings.ts`         | import and spread of the launch guard handlers             |
 | `main/automations/automation-service.ts`                                   | imports, `duePasses`, the due pass                         |
 | `main/automations/automation-trigger-runs.ts`                              | import, store type, no event taken while paused            |
-| `main/automations/automation-scheduled-run-spread.test.ts`                 | `getSettings` in two store fakes                           |
-| `main/automations/run-history/run-writer.performance.test.ts`              | `getSettings` in the store fake                            |
+| `main/automations/automation-scheduled-run-spread.test.ts`                 | `getSettings` in one store fake                            |
 | `main/automations/dispatch/automation-dispatch-request.ts`                 | import, no scheduled or retried run while paused           |
 | `main/plugins/workers/host-api/plugin-host-service-bindings.ts`            | import, delegate type, `pauseSettings`                     |
 | `main/plugins/workers/host-api/plugin-host-method-bindings.ts`             | import, `pauseSettings` in the services type               |
@@ -138,13 +137,12 @@ function-key chord to a local Orca renderer. Page bindings and the element
 grab binding keep their priority. The browser extension adds no route for
 printable keys.
 
-| File (under `src/main/`)                                                          | Marked places                           |
-| --------------------------------------------------------------------------------- | --------------------------------------- |
-| `plugins/panels/guest-isolation/plugin-frame-guest-policies.ts`                   | Opt-in for isolated panels              |
-| `browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-forwarding.ts`    | Pass the opt-in to dispatch             |
-| `browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-dispatch.ts`      | Standalone chord eligibility            |
-| `browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-dispatch.test.ts` | Guest scope and input regression checks |
-| `plugins/commands/plugin-chord-claims.ts`                                         | Claim a chord without a built-in action |
+| File (under `src/main/`)                                                       | Marked places                           |
+| ------------------------------------------------------------------------------ | --------------------------------------- |
+| `plugins/panels/guest-isolation/plugin-frame-guest-policies.ts`                | Opt-in for isolated panels              |
+| `browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-forwarding.ts` | Pass the opt-in to dispatch             |
+| `browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-dispatch.ts`   | Standalone chord eligibility            |
+| `plugins/commands/plugin-chord-claims.ts`                                      | Claim a chord without a built-in action |
 
 To drop it, remove the marked changes and restore the original required
 built-in action in the claim and dispatch checks.
@@ -153,6 +151,9 @@ The workspace palette also offers **Maximize or Restore Plugin Panel**. It
 uses the existing panel fill preference for the shown panel. The own file is
 `src/renderer/src/components/cmd-j/plugin-panel-fill-quick-action.ts`, with
 marked blocks in `quick-actions.ts` and `quick-action-context.ts` beside it.
+
+Own file `browser-guest-shortcut-dispatch.test.ts` beside the guest dispatcher holds the guest
+scope and input regression checks: upstream removed its own cases, so only the fork's are left.
 
 Own file `browser-guest-page-chord.ts` beside the guest dispatcher holds the existing
 page binding precedence. Restore its match table and function inline when dropping this fork.
@@ -185,5 +186,7 @@ or `{ handle, open: false }` on dismissal. Late listeners receive the latest sta
 handle through the panel's existing worker bridge for `panel.dismissTransient`.
 
 Own files: `plugin-host-api-transient-panel.ts`, `plugin-host-transient-panel-bindings.ts`
-and its test, and `components/plugins/transient-panel/`. Integration points are marked
+and its test, `components/plugins/transient-panel/`, and `RetainedPluginPanels.test.tsx` beside
+`RetainedPluginPanels.tsx` (upstream removed its own cases, so only the fork's is left).
+Integration points are marked
 `FORK(plugin-transient-panel)`.
