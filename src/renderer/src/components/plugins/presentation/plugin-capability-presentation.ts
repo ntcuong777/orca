@@ -96,6 +96,13 @@ export function pluginCapabilityDescription(
         'auto.components.settings.PluginConsentDialog.capability.historyRead',
         PLUGIN_CAPABILITY_DESCRIPTIONS['history:read']
       )
+    // FORK(prompt-read-right) begin: the words of `prompt:read`
+    case 'prompt:read':
+      return t(
+        'auto.components.settings.PluginConsentDialog.capability.promptRead',
+        PLUGIN_CAPABILITY_DESCRIPTIONS['prompt:read']
+      )
+    // FORK(prompt-read-right) end
     default:
       return fallback
   }

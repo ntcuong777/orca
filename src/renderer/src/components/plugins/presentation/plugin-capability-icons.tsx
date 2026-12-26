@@ -12,6 +12,9 @@ import {
   GitBranchPlus,
   History,
   KeyRound,
+  // FORK(prompt-read-right) begin: icon of `prompt:read`
+  MessageCircleQuestion,
+  // FORK(prompt-read-right) end
   Palette,
   ScrollText,
   Settings2,
@@ -22,6 +25,9 @@ import {
 } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+// FORK(prompt-read-right) begin: every kind must have an icon and an area
+import type { PluginCapabilityKind } from '../../../../../shared/plugins/capabilities/plugin-capabilities'
+// FORK(prompt-read-right) end
 
 const CAPABILITY_ICONS: Record<string, LucideIcon> = {
   'workspace:read': Eye,
@@ -38,8 +44,13 @@ const CAPABILITY_ICONS: Record<string, LucideIcon> = {
   'appearance:write': Palette,
   'automation:read': Workflow,
   'automation:write': Workflow,
-  'history:read': History
-}
+  // FORK(prompt-read-right) begin: the icon of `prompt:read`; a missing kind fails the type check
+  // was: 'history:read': History
+  // was: }
+  'history:read': History,
+  'prompt:read': MessageCircleQuestion
+} satisfies Record<PluginCapabilityKind, LucideIcon>
+// FORK(prompt-read-right) end
 
 export const PLUGIN_EDITOR_ICON = FilePen
 
@@ -65,8 +76,13 @@ const AREA_OF: Record<string, PluginAccessArea | 'appearance' | 'notifications' 
   'notifications:show': 'notifications',
   'storage:own': 'data',
   'secrets:own': 'data',
-  'settings:own': 'data'
-}
+  // FORK(prompt-read-right) begin: the area of `prompt:read`; a missing kind fails the type check
+  // was: 'settings:own': 'data'
+  // was: }
+  'settings:own': 'data',
+  'prompt:read': 'agents'
+} satisfies Record<PluginCapabilityKind, PluginAccessArea | 'appearance' | 'notifications' | 'data'>
+// FORK(prompt-read-right) end
 
 function areaTag(area: (typeof AREA_OF)[string], t: Translate): Omit<PluginAccessAreaTag, 'key'> {
   switch (area) {

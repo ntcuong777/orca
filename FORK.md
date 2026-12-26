@@ -31,12 +31,12 @@ that one file. The Nix package reads its version from there.
 A plugin panel can cover the workspace: a button in the right sidebar's top chrome, remembered per panel. With custom desktop titlebar controls, the button sits
 next to the panel's tabs.
 
-| File                                                                            | Marked places                                                                     |
-| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `src/renderer/src/components/right-sidebar/RightSidebar.tsx`                    | import, hook call, activity bar action, panel card, resize handle and seam |
-| `src/renderer/src/components/right-sidebar/activity-bar/right-sidebar-top-activity-bar.tsx` | panel action in either top layout |
-| `src/renderer/src/components/right-sidebar/layout/right-sidebar-titlebar-drag-regions.ts` | measured tab strip excludes the panel action |
-| `src/renderer/src/components/right-sidebar/layout/right-sidebar-panel-card.tsx` | the `fill` prop: argument, type, style                                            |
+| File                                                                                        | Marked places                                                              |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `src/renderer/src/components/right-sidebar/RightSidebar.tsx`                                | import, hook call, activity bar action, panel card, resize handle and seam |
+| `src/renderer/src/components/right-sidebar/activity-bar/right-sidebar-top-activity-bar.tsx` | panel action in either top layout                                          |
+| `src/renderer/src/components/right-sidebar/layout/right-sidebar-titlebar-drag-regions.ts`   | measured tab strip excludes the panel action                               |
+| `src/renderer/src/components/right-sidebar/layout/right-sidebar-panel-card.tsx`             | the `fill` prop: argument, type, style                                     |
 
 Own files: `plugin-panels/PluginPanelFillButton.tsx` and `plugin-panels/use-plugin-panel-fill.tsx` beside
 `RightSidebar.tsx`, and `src/renderer/src/store/plugins/navigation/plugin-panel-fill.ts` with its test.
@@ -233,7 +233,7 @@ Integration points are marked
 A person answers permission prompts outside Orca's window, so a prompt carries what would run and why:
 `toolCall` (the whole raw input and its id), `titleByAgent`, `agentWords` and `cuts`. A Codex reason no
 longer stands in for the command. Plugin workers read waiting prompts with the proposed method
-`chat.readPrompts` under `terminal:read`. The shape and the rules for a reader are in
+`chat.readPrompts` under `prompt:read` (see below). The shape and the rules for a reader are in
 [docs/reference/permission-prompt-facts.md](docs/reference/permission-prompt-facts.md).
 
 | Marked place                                                            | Change                                        |
@@ -258,3 +258,33 @@ Own files: `agent-session-journal-prompt-facts.ts`, `journal-prompt-agent-words.
 `docs/reference/plugin-host-api.md` is generated: run `pnpm generate:plugin-schemas`.
 
 To drop it: remove the marked blocks, delete the own files, and generate the plugin docs again.
+
+## prompt-read-right
+
+The capability `prompt:read` gives a plugin worker `chat.readPrompts` and nothing else, so reading the waiting
+approval questions does not take `terminal:read` and with it every terminal's output. `terminal:read` no longer
+gives the method. The capability counts from the same release as the method (host API minor 7).
+
+| File (under `src/`)                                                              | Marked places                        |
+| -------------------------------------------------------------------------------- | ------------------------------------ |
+| `shared/plugins/capabilities/plugin-capabilities.ts`                             | import, the kind, its release, words |
+| `shared/plugins/capabilities/plugin-capability-reach.ts`                         | worker only                          |
+| `renderer/src/components/plugins/presentation/plugin-capability-icons.tsx`       | imports, icon, area                  |
+| `renderer/src/components/plugins/presentation/plugin-capability-presentation.ts` | the words                            |
+
+The icon and area tables now end in `satisfies Record<PluginCapabilityKind, ...>`: a kind that upstream adds
+without an icon or area fails the type check.
+
+The capability is named in `plugin-host-api-chat-prompts.ts` (own file, listed above). Own tests, under `src/`:
+`shared/plugins/capabilities/plugin-prompt-read-capability.test.ts`,
+`renderer/src/components/plugins/presentation/plugin-capability-kinds-presentation.test.ts` and
+`main/startup/plugin-startup/setup-trusted-plugin-prompt-read.test.ts`.
+
+`en.json`, `en-runtime-required.json`, `protected-copy-keys.json`, the schemas under `docs/schemas/plugins/` and the
+plugin references under `docs/reference/` take no mark, as generated files. Add the `promptRead` line to `en.json` by
+hand (the sync cannot, its fallback is not a literal), then run `pnpm generate:plugin-schemas`,
+`sync:localization-catalog`, `sync:localization-protected-copy`, `sync:localization-runtime-catalog` and
+`generate:plugin-authoring-skill-references`.
+
+`resources/plugins/declarative/orca-testing.mjs` lists the kinds too: `pnpm generate:plugin-declarative-runtime`
+writes it. The other bundles that command writes do not list them.

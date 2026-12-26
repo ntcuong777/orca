@@ -447,7 +447,7 @@ Sends `text` (at most 4096 characters) as the person's next message to an idle c
 
 ### `chat.readPrompts`
 
-The permission prompts waiting in the chats of the workspace (or in `chatSessionId` alone): what would run, the agent’s own words, and what Orca cut. `unread` names the waiting chats that could not be read. Answers none of them. Capability: `terminal:read`; surfaces: worker.
+The permission prompts waiting in the chats of the workspace (or in `chatSessionId` alone): what would run, the agent’s own words, and what Orca cut. `unread` names the waiting chats that could not be read. Answers none of them. Capability: `prompt:read`; surfaces: worker.
 
 ```ts
 (params: { workspaceId: string; chatSessionId?: string }) => { prompts: { chatSessionId: string; agent?: string; itemId: string; revision: number; agentId?: string; shortened?: boolean; body: { kind: "approval"; title: string } }[]; unread: { chatSessionId: string }[] }
