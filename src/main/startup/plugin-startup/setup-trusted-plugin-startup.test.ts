@@ -3,14 +3,12 @@ import { chmod, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DesktopCore } from '../../core-desktop/desktop-core'
+import { resolveRootOwned, type RootOwnedPathHost } from '../../filesystem/root-owned-path'
 import type * as ListModule from '../../plugins/bootstrap/plugin-setup-trusted-list'
 import type * as TeamInstallPolicy from '../../plugins/installation/plugin-team-install-policy'
 import { PluginBundledBootstrapCoordinator } from '../../plugins/bootstrap/plugin-bundled-bootstrap-coordinator'
 import { approveSetupTrustedPlugins } from '../../plugins/bootstrap/plugin-setup-trusted-approval'
-import {
-  readSetupTrustedPluginList,
-  resolveRootOwned
-} from '../../plugins/bootstrap/plugin-setup-trusted-list'
+import { readSetupTrustedPluginList } from '../../plugins/bootstrap/plugin-setup-trusted-list'
 import { buildPluginList } from '../../plugins/discovery/plugin-list-projection'
 import {
   installPluginFromLocalPath,
@@ -65,7 +63,7 @@ function onlyOwner(path: string, owner: { uid: number; mode: number }): void {
 /** The computer as the app's own wiring sees it: its constant list path and its file owners. */
 const computer = vi.hoisted(() => ({
   listPath: '',
-  host: undefined as ListModule.SetupTrustHost | undefined,
+  host: undefined as RootOwnedPathHost | undefined,
   userDataPath: ''
 }))
 vi.mock('../../plugins/bootstrap/plugin-setup-trusted-list', async (importOriginal) => {
@@ -75,7 +73,7 @@ vi.mock('../../plugins/bootstrap/plugin-setup-trusted-list', async (importOrigin
     get SETUP_TRUSTED_PLUGIN_LIST_PATH() {
       return computer.listPath
     },
-    readSetupTrustedPluginList: (path: string, host?: ListModule.SetupTrustHost) =>
+    readSetupTrustedPluginList: (path: string, host?: RootOwnedPathHost) =>
       real.readSetupTrustedPluginList(path, host ?? computer.host)
   }
 })
