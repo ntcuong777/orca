@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
-import type { SetupTrustHost } from '../../plugins/bootstrap/plugin-setup-trusted-list'
+import type { RootOwnedPathHost } from '../../filesystem/root-owned-path'
 import { applyComputerAgentCommands } from './computer-agent-commands'
 
 let root: string
@@ -12,7 +12,7 @@ let path: string
 let owners: Map<string, { uid: number; mode: number }>
 
 // Why faked ownership: a test can create nothing that root owns. Links and files are real.
-const host = (): SetupTrustHost => ({
+const host = (): RootOwnedPathHost => ({
   storeDir: join(root, 'store'),
   lstat: async (entry) => {
     const real = await lstat(entry)

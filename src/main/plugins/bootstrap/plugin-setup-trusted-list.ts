@@ -1,12 +1,16 @@
-import type { Stats } from 'node:fs'
-import { lstat, readFile, readlink, realpath } from 'node:fs/promises'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { readFile, realpath } from 'node:fs/promises'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { z } from 'zod'
 import { isQualifiedPluginKey } from '../../../shared/plugins/frames/plugin-tab-key'
 import { splitQualifiedPluginKey } from '../../../shared/plugins/catalog/plugin-marketplace'
 import { LOCAL_PLUGIN_PUBLISHER } from '../../../shared/plugins/installation/plugin-publisher-derivation'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { errorMessage } from '../../../shared/errors/error-message'
+import {
+  resolveRootOwned,
+  systemRootOwnedPathHost,
+  type RootOwnedPathHost
+} from '../../filesystem/root-owned-path'
 
 // The plugins this computer's setup vouches for, each pinned to one content hash. Only root may be
 // able to write the list: whoever can, runs code in Orca without a question.
@@ -14,15 +18,6 @@ import { errorMessage } from '../../../shared/errors/error-message'
 /** Constant on purpose: no environment variable, setting or argument may move it. */
 export const SETUP_TRUSTED_PLUGIN_LIST_PATH = '/etc/orca/trusted-plugins.json'
 const LIST_MAX_BYTES = 64 * 1024
-const MAX_LINK_HOPS = 40
-
-/** What the checks ask of the computer. Tests stand in for it; the app always uses the real one. */
-export type SetupTrustHost = {
-  storeDir: string
-  lstat: (path: string) => Promise<Stats>
-}
-
-const systemHost: SetupTrustHost = { storeDir: '/nix/store', lstat }
 
 export type SetupTrustedPlugin = { pluginKey: string; sourcePath: string; contentHash: string }
 
@@ -65,7 +60,7 @@ const listSchema = lazyZodSchema(() =>
 
 export async function readSetupTrustedPluginList(
   listPath: string,
-  host: SetupTrustHost = systemHost
+  host: RootOwnedPathHost = systemRootOwnedPathHost
 ): Promise<SetupTrustedPluginList> {
   try {
     await host.lstat(listPath)
@@ -104,7 +99,7 @@ function oneLine(error: unknown): string {
 
 async function checkEntry(
   entry: { pluginKey: string; path: string; contentHash: string },
-  host: SetupTrustHost
+  host: RootOwnedPathHost
 ): Promise<SetupTrustedPlugin | { pluginKey: string; reason: string }> {
   const { pluginKey, contentHash } = entry
   // Why local only: official and catalog names keep their own sources and their own review.
@@ -126,69 +121,4 @@ function isBelow(folder: string, path: string): boolean {
     !fromFolder.startsWith(`..${sep}`) &&
     !isAbsolute(fromFolder)
   )
-}
-
-/**
- * The real file behind the absolute `path`. Throws unless only root can change it, every folder on
- * the way to it (from `/`), and every link followed, so also the folders that hold those links.
- */
-export async function resolveRootOwned(
-  path: string,
-  host: SetupTrustHost = systemHost
-): Promise<string> {
-  if (!isAbsolute(path)) {
-    throw new Error(`${path} is not an absolute path`)
-  }
-  await assertRootOnly(sep, host)
-  return walkRootOwned(sep, pathNames(path), MAX_LINK_HOPS, host)
-}
-
-/** `folder` holds no link and was checked; `names` are still to be followed from it. */
-async function walkRootOwned(
-  folder: string,
-  names: readonly string[],
-  linksLeft: number,
-  host: SetupTrustHost
-): Promise<string> {
-  const [name, ...rest] = names
-  if (name === undefined) {
-    return folder
-  }
-  const path = join(folder, name)
-  const entry = await assertRootOnly(path, host)
-  if (!entry.isSymbolicLink()) {
-    return walkRootOwned(path, rest, linksLeft, host)
-  }
-  if (linksLeft === 0) {
-    throw new Error(`too many links at ${path}`)
-  }
-  const target = await readlink(path)
-  return walkRootOwned(
-    isAbsolute(target) ? sep : folder,
-    [...pathNames(target), ...rest],
-    linksLeft - 1,
-    host
-  )
-}
-
-function pathNames(path: string): string[] {
-  return path.split(sep).filter((name) => name !== '')
-}
-
-async function assertRootOnly(path: string, host: SetupTrustHost): Promise<Stats> {
-  const entry = await host.lstat(path)
-  // A link's own mode means nothing: who may replace it is decided by the folder that holds it.
-  const writableByOthers = !entry.isSymbolicLink() && (entry.mode & 0o022) !== 0
-  // Why the store is let through: it is root:nixbld with mode 1775, so that build users can add
-  // paths. The sticky bit stops them from renaming or removing a path that root owns, and every
-  // path followed below it must be root's. World-writable is never accepted.
-  const isStickyStore =
-    path === host.storeDir &&
-    entry.isDirectory() &&
-    (entry.mode & 0o1000) !== 0 &&
-    (entry.mode & 0o002) === 0
-  if (entry.uid !== 0 || (writableByOthers && !isStickyStore)) {
-    throw new Error(`${path} can be changed by someone other than root`)
-  }
-  return entry
 }

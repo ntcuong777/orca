@@ -2,11 +2,11 @@ import { chmod, lstat, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from '
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { vi } from 'vitest'
+import type { RootOwnedPathHost } from '../../filesystem/root-owned-path'
 import type { Store } from '../../persistence/loading-store/store'
 import { hashPluginTree } from '../../plugins/artifacts/plugin-content-hash'
 import { approveBundledPluginsFromStore } from '../../plugins/bootstrap/plugin-bundled-approval'
 import { PluginBundledBootstrapCoordinator } from '../../plugins/bootstrap/plugin-bundled-bootstrap-coordinator'
-import type { SetupTrustHost } from '../../plugins/bootstrap/plugin-setup-trusted-list'
 import { readPluginLockfile } from '../../plugins/installation/plugin-install'
 import { makePluginFoldersRemovable } from '../../plugins/installation/plugin-removable-folders'
 import { clearRemovedPluginSettings } from '../../plugins/installation/plugin-removal-settings'
@@ -40,7 +40,7 @@ let warnings: ReturnType<typeof vi.spyOn>
 let listeners: ((updates: Partial<Settings>) => void)[]
 
 // Why faked ownership: a test can create nothing that root owns. Links and files are real.
-export const host = (): SetupTrustHost => ({
+export const host = (): RootOwnedPathHost => ({
   storeDir,
   lstat: async (path) => {
     const real = await lstat(path)
@@ -174,7 +174,7 @@ export async function launchService(): Promise<void> {
 
 type Start = {
   listPath?: string
-  host?: SetupTrustHost
+  host?: RootOwnedPathHost
   /** An Orca without this change: the shipped plugins' bootstrap alone, which `personal` has too. */
   unpatched?: boolean
 }

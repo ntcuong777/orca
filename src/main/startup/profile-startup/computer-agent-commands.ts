@@ -4,10 +4,7 @@ import { isTuiAgent } from '../../../shared/agent-launch/catalog/tui-agent-confi
 import { errorMessage } from '../../../shared/errors/error-message'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
-import {
-  resolveRootOwned,
-  type SetupTrustHost
-} from '../../plugins/bootstrap/plugin-setup-trusted-list'
+import { resolveRootOwned, type RootOwnedPathHost } from '../../filesystem/root-owned-path'
 
 // The programs this computer's setup names for agents, such as a launcher that limits one of them.
 // Whoever writes this file or one of the programs picks what Orca runs, so only root may be able to.
@@ -38,7 +35,7 @@ export async function applyComputerAgentCommands(
     updateSettings: (updates: AgentCommands) => unknown
   },
   path: string = COMPUTER_AGENT_COMMANDS_PATH,
-  host?: SetupTrustHost
+  host?: RootOwnedPathHost
 ): Promise<void> {
   const commands = await readCommands(path, host)
   const saved = store.getSettings().agentCmdOverrides ?? {}
@@ -52,7 +49,7 @@ export async function applyComputerAgentCommands(
 
 async function readCommands(
   path: string,
-  host?: SetupTrustHost
+  host?: RootOwnedPathHost
 ): Promise<AgentCommands['agentCmdOverrides']> {
   try {
     await lstat(path)

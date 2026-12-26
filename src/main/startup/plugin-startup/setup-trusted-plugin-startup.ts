@@ -1,6 +1,7 @@
 import { normalizePluginIdList } from '../../../shared/plugins/approval/plugin-consent-state'
 import { splitQualifiedPluginKey } from '../../../shared/plugins/catalog/plugin-marketplace'
 import { LOCAL_PLUGIN_PUBLISHER } from '../../../shared/plugins/installation/plugin-publisher-derivation'
+import type { RootOwnedPathHost } from '../../filesystem/root-owned-path'
 import type { Store } from '../../persistence/loading-store/store'
 import type { PluginBundledBootstrapResult } from '../../plugins/bootstrap/plugin-bundled-bootstrap'
 import {
@@ -8,10 +9,7 @@ import {
   developmentFolderMayHold
 } from '../../plugins/bootstrap/plugin-setup-trusted-approval'
 import { bootstrapSetupTrustedPlugins } from '../../plugins/bootstrap/plugin-setup-trusted-bootstrap'
-import {
-  readSetupTrustedPluginList,
-  type SetupTrustHost
-} from '../../plugins/bootstrap/plugin-setup-trusted-list'
+import { readSetupTrustedPluginList } from '../../plugins/bootstrap/plugin-setup-trusted-list'
 import { getUserPluginsDir } from '../../plugins/discovery/plugin-discovery'
 import { setVouchedSetupCopies } from '../../plugins/discovery/plugin-setup-vouched'
 import {
@@ -34,7 +32,7 @@ export function createSetupTrustedPluginRun(input: {
   killListReason: (pluginKey: string) => string | null
   beforeRetire: (pluginKey: string) => void | Promise<void>
   afterRetire: (pluginKey: string) => void | Promise<void>
-  host?: SetupTrustHost
+  host?: RootOwnedPathHost
 }): () => Promise<PluginBundledBootstrapResult | null> {
   const { listPath, store, pluginService, hostVersion, killListReason } = input
   const pass = async () => {
