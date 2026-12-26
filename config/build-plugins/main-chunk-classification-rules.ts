@@ -93,6 +93,8 @@ export const DESKTOP_DEFERRED_STARTUP_ROOT_SUFFIXES = [
   '/src/main/startup/profile-startup/dev-education-suppression.ts',
   // FORK(agent-commands): shares its root-only file check with plugin startup, whose chunk it must not load.
   '/src/main/startup/profile-startup/computer-agent-commands.ts',
+  // FORK(listed-bots): reads its file as computer-agent-commands.ts does, apart from the lazy bot chunk.
+  '/src/main/startup/profile-startup/computer-listed-bots.ts',
   '/src/main/startup/quit/installed-bundle-replaced-prompt.ts',
   '/src/main/startup/pty-startup/legacy-worker-renderer-recovery.ts',
   '/src/main/runtime/terminal/adoption/unshown-live-terminal-placement.ts',

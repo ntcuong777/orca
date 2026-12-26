@@ -264,6 +264,16 @@ export async function initializeReadyRuntimeServices(): Promise<void> {
     awaitLocalPtyProviderStartup: () => state.localPtyProviderStartupReady,
     registerCleanup: (cleanup) => app.once('will-quit', cleanup)
   })
+  // FORK(listed-bots) begin: the Bots this computer's setup lists, after its agent programs are set
+  // Why not on Windows: it reports no file owner, so nobody could tell who wrote the file.
+  if (process.platform !== 'win32' && state.core.runtime) {
+    const { bots } = state.core.runtime
+    // Not awaited: no window waits on it.
+    void import('./profile-startup/computer-listed-bots')
+      .then(({ makeComputerListedBots }) => makeComputerListedBots(bots))
+      .catch((error: unknown) => console.warn('[bots] could not make the listed Bots:', error))
+  }
+  // FORK(listed-bots) end
   // Start Bun AOT boot telemetry, pruning, update pre-staging, and self-heal on both desktop and serve.
   await startBunAotRuntimeLifecycle(store)
   // Offer a restart once the bundle on disk stops matching this process, before a lazy chunk fails.

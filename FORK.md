@@ -288,3 +288,31 @@ hand (the sync cannot, its fallback is not a literal), then run `pnpm generate:p
 
 `resources/plugins/declarative/orca-testing.mjs` lists the kinds too: `pnpm generate:plugin-declarative-runtime`
 writes it. The other bundles that command writes do not list them.
+
+## listed-bots
+
+At start, desktop and serve, Orca makes each Bot the root-owned `/etc/orca/bots.json` lists and this computer
+does not have (not on Windows):
+
+```json
+{
+  "version": 1,
+  "bots": [
+    { "name": "Reading", "agent": "hermes", "permissionMode": "ask", "purpose": "one sentence" }
+  ]
+}
+```
+
+All four fields are required, and no others are read: a file with one mistake, over 64 KB, or that someone other
+than root can change is left alone as a whole, with a warning. A made Bot gets no first message. A Bot of the same
+name in any case is left as it is. The made names are kept in the profile's `listed-bots-made.json`, so a deleted
+Bot is not made again. A home folder left at `~/.orca/bots/<name>` is never reused: that Bot is not made, with a
+warning.
+
+| Marked place                                              | Change                              |
+| --------------------------------------------------------- | ----------------------------------- |
+| `src/main/startup/main-process-ready-runtime.ts`          | the call, after the runtime is made |
+| `config/build-plugins/main-chunk-classification-rules.ts` | its startup chunk                   |
+
+Own files, under `src/main/startup/profile-startup/`: `computer-listed-bots.ts` and its test, and
+`computer-setup-file.ts`, which `computer-agent-commands.ts` reads its file with too.
