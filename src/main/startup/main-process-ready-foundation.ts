@@ -187,6 +187,13 @@ export async function initializeReadyFoundation(): Promise<void> {
   }
   const store = profileState.store
   state.store = store
+  // FORK(agent-commands) begin: the programs this computer's setup names for agents, before any agent starts
+  // Why not on Windows: it reports no file owner, so nobody could tell who wrote the file.
+  if (process.platform !== 'win32') {
+    const { applyComputerAgentCommands } = await import('./profile-startup/computer-agent-commands')
+    await applyComputerAgentCommands(store)
+  }
+  // FORK(agent-commands) end
   const nativeSettings = createStoreNativeSettingsProjection(store)
   state.nativeSettings = nativeSettings
   // Before any scan reads a project's drive: only a known WSL-mapped letter can be gated.
