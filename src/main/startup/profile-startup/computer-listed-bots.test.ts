@@ -18,6 +18,7 @@ let owners: Map<string, { uid: number; mode: number }>
 let saved: Bot[]
 let botsEnabled: boolean
 let refusedName: string | null
+let folderMadeWith: { name: string; folder: string } | null
 let controller: BotController
 
 // Why faked ownership: a test can create nothing that root owns. Links and files are real.
@@ -55,6 +56,9 @@ function botsService(): BotController {
       if (input.name === refusedName) {
         throw new Error('no workspace')
       }
+      if (input.name === folderMadeWith?.name) {
+        await mkdir(folderMadeWith.folder)
+      }
       return { id: `fw-${input.name}` } as never
     },
     deleteFolderWorkspace: async () => {},
@@ -89,6 +93,7 @@ beforeEach(async () => {
   saved = []
   botsEnabled = true
   refusedName = null
+  folderMadeWith = null
   controller = botsService()
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 })
@@ -218,6 +223,17 @@ describe('makeComputerListedBots', () => {
     refusedName = null
     await start()
     expect(names()).toEqual(['Reading', 'Review', 'Career'])
+  })
+
+  it('keeps the name of a made Bot whose save failed, and saves it with the next one', async () => {
+    const folder = join(root, 'data')
+    madeFile = join(folder, 'made.json')
+    folderMadeWith = { name: 'Career', folder }
+    await write(file(listed('Reading'), listed('Career')))
+    await start()
+    expect(names()).toEqual(['Reading', 'Career'])
+    expect(warnings()).toEqual([expect.stringContaining('made Reading, but could not save that')])
+    expect(JSON.parse(await readFile(madeFile, 'utf8')).names).toEqual(['reading', 'career'])
   })
 
   it('does nothing while Bots are turned off', async () => {

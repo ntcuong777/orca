@@ -94,13 +94,20 @@ async function makeListedBots(
     }
     try {
       await makeListedBot(bots, entry, botsRoot)
-      const next = [...names, name]
-      await writeMadeNames(madeFile, next)
-      return next
     } catch (error) {
       console.warn(`[bots] listed Bot ${entry.name} was not made: ${errorMessage(error)}`)
       return names
     }
+    const next = [...names, name]
+    try {
+      await writeMadeNames(madeFile, next)
+    } catch (error) {
+      // The next Bot's save holds this name too.
+      console.warn(
+        `[bots] made ${entry.name}, but could not save that in ${madeFile}. Once deleted, it would be made again: ${errorMessage(error)}`
+      )
+    }
+    return next
   }, Promise.resolve(made))
 }
 
