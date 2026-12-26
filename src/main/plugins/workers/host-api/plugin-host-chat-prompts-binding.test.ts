@@ -123,7 +123,7 @@ it('refuses a panel, which has no worker', async () => {
   expect(readChats).toEqual([])
 })
 
-const gate = (method: string) =>
+const gateForPromptReader = (method: string) =>
   gatePluginHostCall(
     { grantedCapabilities: ['prompt:read'], surface: 'worker', allowProposed: true },
     method
@@ -140,6 +140,6 @@ it('opens no method under prompt:read but the read of prompts', () => {
 it.each(['terminal.read', 'terminal.create', 'chat.send', 'agent.listSessions'])(
   'refuses %s to a plugin that may only read prompts',
   (method) => {
-    expect(gate(method)).toMatchObject({ granted: false, code: 'capability_denied' })
+    expect(gateForPromptReader(method)).toMatchObject({ granted: false, code: 'capability_denied' })
   }
 )

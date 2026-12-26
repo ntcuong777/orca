@@ -15,7 +15,7 @@ import {
 } from './setup-trusted-plugin-test-computer'
 
 /** A plugin Orca keeps a worker for, as it does for Desk. */
-const reader = () => {
+const promptReaderFiles = () => {
   const files = pluginFiles({ capabilities: ['prompt:read'] })
   return {
     ...files,
@@ -32,7 +32,7 @@ describe.skipIf(process.platform !== 'linux')('prompt:read for a setup-trusted c
   afterEach(tearDownComputer)
 
   it('installs the listed copy with the right, without a question', async () => {
-    await list(await build('desk-1', reader()))
+    await list(await build('desk-1', promptReaderFiles()))
 
     await start()
 
