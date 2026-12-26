@@ -10,7 +10,7 @@ import {
 } from '../../plugins/bootstrap/plugin-setup-trusted-list'
 
 // The programs this computer's setup names for agents, such as a launcher that limits one of them.
-// Whoever writes this file picks what Orca runs, so only root may be able to.
+// Whoever writes this file or one of the programs picks what Orca runs, so only root may be able to.
 
 /** Constant on purpose: no environment variable, setting or argument may move it. */
 export const COMPUTER_AGENT_COMMANDS_PATH = '/etc/orca/agent-commands.json'
@@ -67,7 +67,9 @@ async function readCommands(
     if (!metadata.isFile() || metadata.size > MAX_BYTES) {
       throw new Error(`not a file of at most ${MAX_BYTES} bytes`)
     }
-    return fileSchema.parse(JSON.parse(await readFile(file, 'utf8'))).commands
+    const { commands } = fileSchema.parse(JSON.parse(await readFile(file, 'utf8')))
+    await Promise.all(Object.values(commands).map((command) => resolveRootOwned(command, host)))
+    return commands
   } catch (error) {
     const reason =
       error instanceof z.ZodError
