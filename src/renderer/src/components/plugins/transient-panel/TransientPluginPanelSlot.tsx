@@ -72,6 +72,12 @@ export function TransientPluginPanelSlot({
         event.preventDefault()
         dismiss()
       }}
+      onClose={() => {
+        // Why: Chromium may close on Escape with no cancel event. A panel shown again since is open.
+        if (panel && !ref.current?.open) {
+          dismiss()
+        }
+      }}
     >
       {panel && (
         <div className="flex h-9 shrink-0 items-center justify-between border-b border-border px-3">

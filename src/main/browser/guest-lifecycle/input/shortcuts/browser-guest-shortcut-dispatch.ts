@@ -327,6 +327,3 @@ export function forwardGuestShortcutInput(
   event.preventDefault()
   return true
 }
-
-// FORK(desk-keys) begin: page bindings moved to browser-guest-page-chord.ts.
-// FORK(desk-keys) end
