@@ -11,7 +11,11 @@ const WORKER_ONLY_CAPABILITIES: ReadonlySet<string> = new Set<PluginCapabilityKi
   'workspace:create',
   'automation:read',
   'automation:write',
-  'history:read'
+  // FORK(prompt-read-right) begin: panels get no read of prompts
+  // was: 'history:read'
+  'history:read',
+  'prompt:read'
+  // FORK(prompt-read-right) end
 ])
 
 /** Whether a plugin of this profile can ever exercise the capability, so consent may name it. */

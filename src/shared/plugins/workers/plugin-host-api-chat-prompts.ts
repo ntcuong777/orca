@@ -38,8 +38,8 @@ export const PLUGIN_CHAT_PROMPTS_API = {
     since: 7,
     proposed: true,
     scope: 'any-workspace',
-    // Why: what a chat would run is content, as terminal output is; status alone does not give it.
-    capability: 'terminal:read',
+    // Why: prompts are content; a right of their own, so a reader need not read every terminal.
+    capability: 'prompt:read',
     mutation: false,
     surfaces: WORKER_ONLY,
     params: chatPromptsParams,

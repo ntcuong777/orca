@@ -9,7 +9,7 @@ chat view. An agent that runs in a terminal has no prompt item.
 | Reader        | How                                                                                                 | Guard                                                                                                                                                            |
 | ------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Paired client | the prompt item in `agentSession.subscribe`, `agentSession.history`, `agentSession.currentRequests` | pairing and the `workspace` permission of those calls, shared by session; `currentRequests` also needs the client capability `agent-session.current-requests.v1` |
-| Plugin worker | `chat.readPrompts` (proposed: development and trusted plugins only)                                 | plugin capability `terminal:read`                                                                                                                                |
+| Plugin worker | `chat.readPrompts` (proposed: development and trusted plugins only)                                 | plugin capability `prompt:read`                                                                                                                                  |
 
 Both see the same chats as before. Neither new path answers a prompt.
 
