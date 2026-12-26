@@ -45,12 +45,14 @@ export async function watchAndDeliverBotRun({
   const onAbort = (): void => turns.dispose()
   signal?.addEventListener('abort', onAbort, { once: true })
   let completionSucceeded: boolean | undefined
+  let keepQuestionChat = false
   try {
     if (signal?.aborted) {
       turns.dispose()
       signal.throwIfAborted()
     }
     const ended = await turns.next(send)
+    keepQuestionChat = 'unavailable' in ended && ended.unavailable === 'question-result-unverified'
     signal?.throwIfAborted()
     // A run that timed out before its prompt landed has already failed; nothing posts for it.
     if (isOpen && !isOpen()) {
@@ -77,7 +79,7 @@ export async function watchAndDeliverBotRun({
   } finally {
     signal?.removeEventListener('abort', onAbort)
     // Only a conversation the run started is its own to release.
-    if (ownsConversation && !signal?.aborted) {
+    if (ownsConversation && !keepQuestionChat && !signal?.aborted) {
       // Each event is its own work, also when Run now replays it: no other run supersedes it.
       const reconcile =
         resultsTo !== 'thread' && !run.event && completionSucceeded !== undefined

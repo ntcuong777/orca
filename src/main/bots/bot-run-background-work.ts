@@ -66,7 +66,14 @@ export function resolveRunBackgroundWork(
   journal: Pick<AgentJournalSnapshot, 'cursor' | 'items' | 'submissions'>,
   sent: { itemId: string; turn: AgentJournalTurnLifecycle },
   liveWork: readonly (LiveBackgroundWorkSummary | undefined)[],
-  capExpired: boolean
+  options: {
+    capExpired: boolean
+    /** Undefined uses ordinary prose. Null prevents fallback past an unverified question. */
+    selectReply?: (candidate: {
+      itemId: string
+      turn: AgentJournalTurnLifecycle
+    }) => string | null | undefined
+  }
 ) {
   const { items } = journal
   const steered = new Set(
@@ -95,8 +102,9 @@ export function resolveRunBackgroundWork(
       if (!entry || entry.turn.state === 'running') {
         continue
       }
-      const text = replyOf(entry.itemId, 'success')
-      if (text.trim()) {
+      const selected = options.selectReply?.(entry)
+      const text = selected === undefined ? replyOf(entry.itemId, 'success') : selected
+      if (text === null || text.trim().length > 0) {
         return text
       }
     }
@@ -116,7 +124,7 @@ export function resolveRunBackgroundWork(
   const active =
     chain.some((e) => e.turn.state === 'running') ||
     liveWork.some((work) => hasBackgroundWorkSince(work, waitingSince))
-  if (active && !capExpired) {
+  if (active && !options.capExpired) {
     return { waitingSince }
   }
   const last = chain.at(-1)!
@@ -127,7 +135,7 @@ export function resolveRunBackgroundWork(
   if (lastOutcome && lastOutcome !== 'success') {
     return {
       outcome: lastOutcome,
-      message: replyOf(last.itemId, lastOutcome),
+      message: options.selectReply?.(last) === undefined ? replyOf(last.itemId, lastOutcome) : '',
       ...(lastOutcome === 'failure'
         ? {
             error: structuredAgentSessionTurnFailureLine(items, last.itemId),
@@ -136,9 +144,13 @@ export function resolveRunBackgroundWork(
         : {})
     }
   }
+  const message = prose()
+  if (message === null) {
+    return { unavailable: 'question-result-unverified' as const }
+  }
   return {
     outcome: 'success' as const,
-    message: prose(),
+    message,
     ...(active ? { backgroundTimedOut: true as const } : {})
   }
 }

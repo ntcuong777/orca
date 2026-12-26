@@ -43,7 +43,7 @@ import { writeStructuredAgentSessionOrcaNote } from '../native-chat/agent-sessio
 import { resultPlaceValue } from '../automations/bot-automation-place-refs'
 import { botTurnFailureFields } from './bot-turn-failure-fields'
 import { automationRunProviderDetail } from '../../shared/automations/history/automation-run-failure-copy'
-import { watchBotTurnEnds, type BotTurnEnd } from './bot-run-turn-watch'
+import { watchBotAutomationTurnEnds, type BotTurnEnd } from './bot-run-turn-watch'
 import {
   postToOwner,
   type PostToOwnerInput,
@@ -272,8 +272,7 @@ export async function deliverBotRunResult(
 export function runtimeBotRunResults(runtime: OrcaRuntimeService): BotRunResults {
   const chats = runtimeBotChats(runtime)
   return {
-    watch: async () =>
-      watchBotTurnEnds(await requireStructuredHost(runtime), { waitForBackgroundWork: true }),
+    watch: async () => watchBotAutomationTurnEnds(await requireStructuredHost(runtime)),
     couldNotStart: (bot, automation, notStarted) => {
       alertBotCouldNotStart(runtimeBotOwnerNotice(runtime), bot, automation)
       if (notStarted) {

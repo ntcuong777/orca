@@ -59,7 +59,9 @@ export const BOT_RUN_RESULT_COPY = {
     shared: ANSWERED_TOGETHER_NOTICE,
     unattributed:
       "Orca couldn't tell which reply in the Chat was this run's, so no result was sent.",
-    unread: "Orca couldn't read how this run's turn ended, so no result was sent."
+    unread: "Orca couldn't read how this run's turn ended, so no result was sent.",
+    'question-result-unverified':
+      "Orca couldn't verify the result of this run's question. Continue in the run's Chat."
   } satisfies Record<BotRunUnavailable, string>
 }
 
