@@ -204,6 +204,15 @@ it('applies an explicit Hermes model on the resolved host and retains the profil
   ])
 })
 
+it('keeps the brackets of a Hermes model with a wide context window in one argument', async () => {
+  const fixture = launchFixture()
+  await expect(fixture.launchModel('hermes', 'provider:model@key[1m]')).resolves.toMatchObject({
+    ok: true
+  })
+  const parsed = tokenizeStartupCommand(fixture.plannedCommands[0], 'posix')
+  expect(parsed.ok ? parsed.tokens : parsed).toContain('--model=provider:model@key[1m]')
+})
+
 it.each([
   ['codex', 'provider/model'],
   ['hermes', '--yolo'],
