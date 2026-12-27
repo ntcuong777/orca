@@ -1,6 +1,3 @@
-// FORK(desk-hermes-model) begin: Keep model validation and startup planning in the existing command modules
-/* oxlint-disable max-lines -- The fork adds a small Hermes launch check to the upstream planner. */
-// FORK(desk-hermes-model) end
 // FORK(desk-hermes-model) begin: Validate model IDs at command construction
 import { isHermesLaunchModelId } from '../../agent-session/options/catalog-providers/agent-session-option-catalog-hermes'
 // FORK(desk-hermes-model) end
@@ -10,19 +7,10 @@ import {
   removeOverriddenAgentSessionArgs,
   resolveAgentSessionOptionLaunch
 } from '../../agent-session/options/launch/agent-session-option-launch'
-import {
-  isAntigravityDashLeveledModel,
-  removeAntigravityEffortArgs
-} from '../../agent-session/options/catalog-providers/agent-session-option-catalog-antigravity'
-import { resolveAgentChoiceLayers, yieldAgentChoicesToArgs } from '../choices/agent-choice-layers'
-import { resolveTuiAgentLaunchRawArgs } from '../choices/tui-agent-launch-defaults'
-import {
-  hasExtraAgentArgs,
-  parseExtraAgentArgs,
-  mergeParsedExtraAgentArgs
-} from './automation-extra-agent-args'
-import type { AgentLaunchProfileSettings } from '../choices/tui-agent-launch-defaults'
-import { readLaunchPermissionChoice } from '../permissions/tui-agent-permission-choice'
+// FORK(desk-hermes-model) begin: Session input preparation owns the Antigravity effort cleanup
+// was: import { isAntigravityDashLeveledModel, removeAntigravityEffortArgs } from '../../agent-session/options/catalog-providers/agent-session-option-catalog-antigravity'
+import { isAntigravityDashLeveledModel } from '../../agent-session/options/catalog-providers/agent-session-option-catalog-antigravity'
+// FORK(desk-hermes-model) end
 import type { SessionOptionValue } from '../../native-chat/input/native-chat-session-options'
 import { insertBeforeAgentArgTerminator } from '../../agent-session/options/launch/agent-session-option-agent-args'
 import { getTuiAgentLaunchCommand, TUI_AGENT_CONFIG } from '../catalog/tui-agent-config'
@@ -232,102 +220,6 @@ export function resolveAgentLaunchCommand(args: {
   }
 }
 
-/** Resolve authored defaults against the original raw text before compiling either into argv. */
-export function terminalSessionOptionInputs(args: {
-  agent: TuiAgent
-  settings?: AgentLaunchProfileSettings | null
-  sessionOptions: Readonly<Record<string, SessionOptionValue>> | undefined
-  yieldToAgentArgs?: boolean
-  agentArgs: string | null | undefined
-  shell: AgentStartupShell
-  command?: string
-  extraAgentArgs?: string
-}): {
-  agentArgs?: string | null
-  sessionOptions?: Record<string, SessionOptionValue>
-  sessionOptionsOverrideAgentArgs?: true
-} {
-  const permission = readLaunchPermissionChoice(args.sessionOptions)
-  let raw =
-    args.agentArgs === undefined
-      ? resolveTuiAgentLaunchRawArgs(
-          args.agent,
-          args.settings,
-          permission ? 'own' : undefined,
-          args.shell
-        )
-      : args.agentArgs
-  const extras = hasExtraAgentArgs(args.extraAgentArgs)
-    ? parseExtraAgentArgs({ agent: args.agent, extraAgentArgs: args.extraAgentArgs })
-    : undefined
-  if (extras && !extras.ok) {
-    throw new Error(extras.error)
-  }
-  if (extras?.ok) {
-    const merged = mergeParsedExtraAgentArgs({
-      agent: args.agent,
-      defaultArgs: raw,
-      extras,
-      shell: args.shell
-    })
-    if (!merged.ok) {
-      throw new Error(merged.error)
-    }
-    raw = merged.agentArgs
-  }
-  const authored = args.settings?.agentLaunchChoices?.[args.agent]
-  let defaultValues = {
-    ...authored?.options,
-    ...(authored?.model ? { model: authored.model } : {})
-  }
-  if (Object.keys(defaultValues).length) {
-    const command = tokenizeStartupCommand(args.command ?? '', args.shell)
-    defaultValues = yieldAgentChoicesToArgs(args.agent, defaultValues, [
-      ...(command.ok ? command.tokens : []),
-      ...(extras?.ok ? extras.tokens : [])
-    ])
-  }
-  const { model: defaultModel, ...defaultOptions } = defaultValues
-  const choices = resolveAgentChoiceLayers({
-    agent: args.agent,
-    defaults: { ...(defaultModel ? { model: defaultModel } : {}), options: defaultOptions },
-    action: args.sessionOptions
-      ? {
-          ...(typeof args.sessionOptions.model === 'string'
-            ? { model: args.sessionOptions.model }
-            : {}),
-          options: Object.fromEntries(
-            Object.entries(args.sessionOptions)
-              .filter(([id]) => !['model', 'mode', 'permissionMode'].includes(id))
-              .map(([id, value]) => [id, String(value)])
-          ),
-          ...(permission ? { permissionMode: permission } : {})
-        }
-      : undefined,
-    argumentOwner: args.agentArgs === undefined ? 'defaults' : 'launch',
-    userArgs: raw,
-    launchPreferencesYieldToAgentArgs: args.yieldToAgentArgs,
-    shell: args.shell
-  })
-  const sessionOptions = {
-    ...choices.options,
-    ...(choices.model ? { model: choices.model } : {}),
-    ...(choices.permissionMode ? { permissionMode: choices.permissionMode } : {})
-  }
-  // A requested `-<level>` id keeps its level over default args it does not yield to (#66043).
-  if (
-    raw &&
-    args.agentArgs === undefined &&
-    !args.yieldToAgentArgs &&
-    isAntigravityDashLeveledModel(args.agent, args.sessionOptions?.model) &&
-    !extras?.kinds.has('effort')
-  ) {
-    raw = removeAntigravityEffortArgs(raw, args.shell)
-  }
-  return {
-    agentArgs: raw,
-    ...(Object.keys(sessionOptions).length > 0
-      ? { sessionOptions, sessionOptionsOverrideAgentArgs: true as const }
-      : {})
-  }
-}
+// FORK(desk-hermes-model) begin: Move terminalSessionOptionInputs and its imports to keep the planner within budget
+export { terminalSessionOptionInputs } from './terminal-session-option-inputs'
+// FORK(desk-hermes-model) end
