@@ -60,23 +60,31 @@ function blockingQuestions(items: readonly AgentJournalRenderItem[]) {
 
 type ConfirmedAnswer = { item: AgentJournalRenderItem; resolvedAt: number }
 
+type ReplyAfter = (answers: readonly ConfirmedAnswer[]) => string
+
 type QuestionAnswers =
-  | { kind: 'ordinary' }
+  | { kind: 'ordinary'; replyAfter: ReplyAfter }
   | { kind: 'unverified' }
-  | { kind: 'after-answer'; answers: readonly ConfirmedAnswer[] }
+  | { kind: 'after-answer'; answers: readonly ConfirmedAnswer[]; replyAfter: ReplyAfter }
 
 function readQuestionAnswers(
-  scoped: readonly AgentJournalRenderItem[],
-  completedAt: number | undefined
+  items: readonly AgentJournalRenderItem[],
+  { itemId, turn }: RunTurn
 ): QuestionAnswers {
+  const scoped = runTurnRows(items, itemId)
   // An async answer is an ordinary send. The journal has no link back to its question.
   if (scoped.some(isAsyncQuestion)) {
     return { kind: 'unverified' }
   }
+  const replyAfter: ReplyAfter = (answers) => {
+    const eligible = scoped.filter((row) => followsAnswers(row, answers))
+    return structuredAgentSessionTurnReply(eligible, itemId).botProse
+  }
   const questions = blockingQuestions(scoped)
   if (questions.length === 0) {
-    return { kind: 'ordinary' }
+    return { kind: 'ordinary', replyAfter }
   }
+  const { completedAt } = turn
   const answers = questions.flatMap(({ item, resolution }) => {
     const { state, delivered, resolvedAt } = resolution
     return state === 'resolved' &&
@@ -89,7 +97,7 @@ function readQuestionAnswers(
       : []
   })
   return answers.length === questions.length
-    ? { kind: 'after-answer', answers }
+    ? { kind: 'after-answer', answers, replyAfter }
     : { kind: 'unverified' }
 }
 
@@ -99,27 +107,18 @@ function followsAnswers(row: AgentJournalRenderItem, answers: readonly Confirmed
   )
 }
 
-function postAnswerProse(
-  rows: readonly AgentJournalRenderItem[],
-  candidateId: string,
-  answers: readonly ConfirmedAnswer[]
-): string {
-  const eligible = rows.filter((row) => followsAnswers(row, answers))
-  return structuredAgentSessionTurnReply(eligible, candidateId).botProse
-}
-
 type QuestionReply =
-  | Extract<QuestionAnswers, { kind: 'ordinary' | 'unverified' }>
+  | { kind: 'ordinary' }
+  | { kind: 'unverified' }
   | { kind: 'after-answer'; selectReply: (candidate: RunTurn) => string | null }
 
 export function selectQuestionReply(
   items: readonly AgentJournalRenderItem[],
   sent: RunTurn
 ): QuestionReply {
-  const ownRows = runTurnRows(items, sent.itemId)
-  const root = readQuestionAnswers(ownRows, sent.turn.completedAt)
+  const root = readQuestionAnswers(items, sent)
   if (root.kind !== 'after-answer') {
-    return root
+    return { kind: root.kind }
   }
   return {
     kind: 'after-answer',
@@ -132,7 +131,7 @@ export function selectQuestionReply(
         return ''
       }
       if (candidate.itemId === sent.itemId) {
-        return postAnswerProse(ownRows, candidate.itemId, root.answers)
+        return root.replyAfter(root.answers)
       }
       const opened = items.find((item) => item.itemId === candidate.itemId)
       const { startedAt } = candidate.turn
@@ -145,20 +144,17 @@ export function selectQuestionReply(
       ) {
         return ''
       }
-      const scoped = runTurnRows(items, candidate.itemId)
-      const wake = readQuestionAnswers(scoped, candidate.turn.completedAt)
+      const wake = readQuestionAnswers(items, candidate)
       switch (wake.kind) {
         case 'ordinary':
-          return postAnswerProse(scoped, candidate.itemId, root.answers)
+          return wake.replyAfter(root.answers)
         case 'unverified':
           return null
         case 'after-answer':
           if (!wake.answers.every(({ item }) => followsAnswers(item, root.answers))) {
             return null
           }
-          return (
-            postAnswerProse(scoped, candidate.itemId, [...root.answers, ...wake.answers]) || null
-          )
+          return wake.replyAfter([...root.answers, ...wake.answers]) || null
       }
     }
   }
