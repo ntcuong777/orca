@@ -1,5 +1,6 @@
 // FORK(prompt-whole-command): what a prompt says beside its title, for a reader outside Orca.
 import * as z from 'zod'
+import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 export type AgentJournalPromptToolCall = {
   /** The provider's id of the call, when it gives one. */
@@ -32,14 +33,20 @@ export type AgentJournalPromptFacts = {
   cuts?: AgentJournalPromptCut[]
 }
 
-const cuts = z
-  .array(z.object({ field: z.string(), unit: z.string(), kept: z.number(), total: z.number() }))
-  .optional()
+const cuts = lazyZodSchema(() =>
+  z
+    .array(z.object({ field: z.string(), unit: z.string(), kept: z.number(), total: z.number() }))
+    .optional()
+)
 
 export const agentJournalPromptFactFields = {
-  toolCall: z.object({ id: z.string().optional(), inputJson: z.string().nullable() }).optional(),
-  titleByAgent: z.literal(true).optional(),
-  agentWords: z.object({ text: z.string(), stepSince: z.boolean() }).optional(),
+  toolCall: lazyZodSchema(() =>
+    z.object({ id: z.string().optional(), inputJson: z.string().nullable() }).optional()
+  ),
+  titleByAgent: lazyZodSchema(() => z.literal(true).optional()),
+  agentWords: lazyZodSchema(() =>
+    z.object({ text: z.string(), stepSince: z.boolean() }).optional()
+  ),
   cuts
 }
 
