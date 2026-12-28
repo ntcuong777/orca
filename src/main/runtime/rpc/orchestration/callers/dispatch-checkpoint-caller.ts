@@ -24,6 +24,13 @@ import type { ResolvedOrchestrationRequest } from './orchestration-session-calle
 
 export const CHECKPOINT_UNAVAILABLE = 'Local dispatch checkpoint unavailable.'
 
+/** Only explicit refusals are permission failures. Never forward storage messages or data. */
+export function checkpointErrorCode(error: unknown): 'forbidden' | 'runtime_error' {
+  return error instanceof OrchestrationError && error.code === 'forbidden'
+    ? 'forbidden'
+    : 'runtime_error'
+}
+
 export function admitDispatchCheckpoint(
   runtime: OrcaRuntimeService,
   request: RpcRequest,
@@ -57,7 +64,11 @@ export function liveCheckpointSession(
   workspaceId: string
   runtimeFence: number
 } {
-  const record = getStructuredAgentSessionHost()?.deps.store.requireWritableRecord(sessionId)
+  const selected = getStructuredAgentSessionHost()?.deps.store.selectWritableRecord(sessionId)
+  if (selected?.kind === 'unreadable') {
+    throw new OrchestrationError('runtime_error', CHECKPOINT_UNAVAILABLE)
+  }
+  const record = selected?.kind === 'writable' ? selected.record : null
   if (
     !record ||
     record.sessionId !== sessionId ||

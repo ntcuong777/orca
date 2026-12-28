@@ -28,7 +28,8 @@ import {
 import { admitOrchestrationPeerCall } from '../orchestration/callers/orchestration-peer-caller'
 import {
   CHECKPOINT_UNAVAILABLE,
-  admitDispatchCheckpoint
+  admitDispatchCheckpoint,
+  checkpointErrorCode
 } from '../orchestration/callers/dispatch-checkpoint-caller'
 import { waitForRestoredWorkerCallerIdentity } from '../orchestration/callers/worker-caller-identity-restore-wait'
 import { admitBotShareCall } from './bot-share-call-admission'
@@ -112,7 +113,9 @@ export function admitRpcRequest<M extends RpcMethod | RpcStreamingMethod>(
       : admitOrchestrationPeerCall(runtime, rawRequest, method, options)
   } catch (error) {
     if (checkpoint) {
-      return reject(errorResponse(rawRequest.id, meta, 'forbidden', CHECKPOINT_UNAVAILABLE))
+      return reject(
+        errorResponse(rawRequest.id, meta, checkpointErrorCode(error), CHECKPOINT_UNAVAILABLE)
+      )
     }
     return reject(mapDispatcherError(rawRequest, meta, error))
   }

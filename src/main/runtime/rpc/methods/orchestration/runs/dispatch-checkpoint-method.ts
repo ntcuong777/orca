@@ -9,6 +9,7 @@ import { readDispatchCheckpoint } from '../../../../orchestration/db/dispatch-co
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import {
   CHECKPOINT_UNAVAILABLE,
+  checkpointErrorCode,
   dispatchCheckpointDatabase,
   liveCheckpointSession
 } from '../../../orchestration/callers/dispatch-checkpoint-caller'
@@ -24,12 +25,12 @@ export const ORCHESTRATION_DISPATCH_CHECKPOINT_METHOD = defineOrchestrationMetho
     targets: { run: 'run', task: 'task', dispatch: 'dispatch' }
   },
   handler: (params, ctx) => {
-    const db = dispatchCheckpointDatabase(ctx.runtime, ctx)
-    const caller = sessionCallerOf(ctx.orchestrationCaller)
-    if (!caller || !isOrcaSessionId(caller.sessionId)) {
-      throw new OrchestrationError('forbidden', CHECKPOINT_UNAVAILABLE)
-    }
     try {
+      const db = dispatchCheckpointDatabase(ctx.runtime, ctx)
+      const caller = sessionCallerOf(ctx.orchestrationCaller)
+      if (!caller || !isOrcaSessionId(caller.sessionId)) {
+        throw new OrchestrationError('forbidden', CHECKPOINT_UNAVAILABLE)
+      }
       // Startup readiness can yield between admission and this synchronous read.
       if (!isDeepStrictEqual(caller, liveCheckpointSession(db, caller.sessionId))) {
         throw new OrchestrationError('forbidden', CHECKPOINT_UNAVAILABLE)
@@ -48,14 +49,17 @@ export const ORCHESTRATION_DISPATCH_CHECKPOINT_METHOD = defineOrchestrationMetho
           throw new OrchestrationError('forbidden', CHECKPOINT_UNAVAILABLE)
         }
       }
-      return DispatchCheckpointResult.parse({
+      const result = DispatchCheckpointResult.safeParse({
         ...params,
         present: progress.present,
         updatedAt: progress.updatedAt
       })
-    } catch {
-      // Never echo a row, schema details or storage errors across the boundary.
-      throw new OrchestrationError('forbidden', CHECKPOINT_UNAVAILABLE)
+      if (!result.success) {
+        throw new OrchestrationError('forbidden', CHECKPOINT_UNAVAILABLE)
+      }
+      return result.data
+    } catch (error) {
+      throw new OrchestrationError(checkpointErrorCode(error), CHECKPOINT_UNAVAILABLE)
     }
   }
 })

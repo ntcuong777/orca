@@ -54,12 +54,16 @@ export const ORCHESTRATION_DISPATCH_INSPECTION_HANDLERS: Record<string, CommandH
     ) {
       throw new RuntimeClientError('invalid_argument', 'Use --environment local --json.')
     }
-    const params = DispatchCheckpointParams.parse({
+    const input = DispatchCheckpointParams.safeParse({
       version: 1,
       run: getRequiredStringFlag(flags, 'run'),
       task: getRequiredStringFlag(flags, 'task'),
       dispatch: getRequiredStringFlag(flags, 'dispatch')
     })
+    if (!input.success) {
+      throw new RuntimeClientError('invalid_argument', 'Local dispatch checkpoint unavailable.')
+    }
+    const params = input.data
     const response = await client.call<unknown>('orchestration.dispatchCheckpoint', params)
     const result = DispatchCheckpointResult.parse(response.result)
     if (
@@ -67,7 +71,7 @@ export const ORCHESTRATION_DISPATCH_INSPECTION_HANDLERS: Record<string, CommandH
       result.task !== params.task ||
       result.dispatch !== params.dispatch
     ) {
-      throw new RuntimeClientError('invalid_argument', 'Local dispatch checkpoint unavailable.')
+      throw new RuntimeClientError('runtime_error', 'Local dispatch checkpoint unavailable.')
     }
     printOrchestrationReceipt({ ...response, result }, { flags, json }, () =>
       JSON.stringify(result)

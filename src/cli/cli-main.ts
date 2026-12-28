@@ -227,10 +227,11 @@ export async function runCliMain(
     })
   } catch (error) {
     if (checkpoint) {
-      reportCliError(
-        new RuntimeClientError('invalid_argument', 'Local dispatch checkpoint unavailable.'),
-        json
-      )
+      const code = cliErrorCode(error)
+      const safe =
+        code === 'invalid_argument' || code === 'forbidden' || code === 'runtime_unavailable'
+      const message = 'Local dispatch checkpoint unavailable.'
+      reportCliError(new RuntimeClientError(safe ? code : 'runtime_error', message), json)
       process.exitCode = 1
       return
     }
