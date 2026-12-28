@@ -232,6 +232,17 @@ export const ORCHESTRATION_COMMAND_SPECS: CommandSpec[] = [
     ]
   },
   {
+    path: ['orchestration', 'dispatch-checkpoint'],
+    summary: 'Read whether one active local dispatch has worker progress, without the note',
+    usage:
+      'orca orchestration dispatch-checkpoint --environment local --run <run_id> --task <task_id> --dispatch <dispatch_id> --json',
+    allowedFlags: ['environment', 'run', 'task', 'dispatch', 'json'],
+    repeatableFlags: ['environment', 'run', 'task', 'dispatch'],
+    notes: [
+      'Requires the current coordinator session and ORCA_LOCAL_CHECKPOINT_READ=1 on the running local runtime. Progress does not mean completion.'
+    ]
+  },
+  {
     path: ['orchestration', 'dispatch-show'],
     summary: 'Show dispatch context for a task',
     rootHelp: { section: 'Orchestration', order: -1 },

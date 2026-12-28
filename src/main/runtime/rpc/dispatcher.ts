@@ -13,7 +13,6 @@ import { guardedRpcCallContext, rpcCallContext } from './rpc-call-context'
 import { successResponse } from './responses/rpc-response'
 import { emulatorProbe, emulatorProbeError } from '../../emulator/emulator-probe'
 import type { OrcaRuntimeService } from '../orca-runtime'
-import type { OrchestrationEntryCaller } from '../orchestration/addressing/orchestration-caller-identity'
 import { OrchestrationDispatchRouting } from './orchestration/orchestration-dispatch-routing'
 import type { RpcDispatchStreamingOptions } from './dispatch/dispatcher-stream-options'
 import { mapDispatcherError } from './responses/dispatcher-error-response'
@@ -22,7 +21,7 @@ import { recordRuntimeFeatureInteraction } from './dispatch/runtime-feature-inte
 import type { RpcCallerScope } from './callers/rpc-caller-scope'
 import { runWithActiveRpcCaller } from './callers/active-call'
 import { activeRpcDesktopBridgeRequester } from '../desktop-browser-bridge/desktop-browser-bridge-requester'
-import { admitRpcRequest } from './dispatch/rpc-request-admission-prologue'
+import { admitRpcRequest, type AdmittedUnaryCall } from './dispatch/rpc-request-admission-prologue'
 import { resolveOrcadFeatureRequirement, rpcMethodFeatureWait } from './startup/orcad-readiness'
 import { LazyRpcMethodLoader, type LazyRpcMethodGroup } from './lazy-rpc-method-group'
 import { trackOrchestrationRequest } from '../orchestration/pending-orchestration-requests'
@@ -35,13 +34,6 @@ export type DispatcherOptions = {
   lazyGroups?: readonly LazyRpcMethodGroup[]
   /** Pins every call to this scope, for in-process bridges that relay a non-owner caller. */
   callerScope?: RpcCallerScope
-}
-
-type AdmittedUnaryCall = {
-  request: RpcRequest
-  method: RpcMethod
-  params: unknown
-  caller: OrchestrationEntryCaller | undefined
 }
 
 export class RpcDispatcher {
@@ -217,6 +209,10 @@ export class RpcDispatcher {
   ): Promise<unknown> {
     const { runtime, pinnedCallerScope: scope } = this
     const context = guardedRpcCallContext(runtime, request, options, scope, caller, params)
+    // This local read must not forward, create receipts, publish senders or record feature use.
+    if (request.method === 'orchestration.dispatchCheckpoint') {
+      return method.handler(params, context)
+    }
     // Runtime test fakes may omit client-hosted browser routing.
     const clientHostedBrowser = await (runtime.browserRpcRouting?.routeToClientPages(
       request.method,

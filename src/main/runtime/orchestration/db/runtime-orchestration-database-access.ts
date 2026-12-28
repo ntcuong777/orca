@@ -94,6 +94,12 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
     return this._orchestrationDb
   }
 
+  /** An open receipt-only handle must never be promoted by a passive read. */
+  get orchestrationServicesRunning(): boolean {
+    const started = this.orchestrationDbServicesStarted && !this.orchestrationDbClosedForQuit
+    return started && !isHostShuttingDown()
+  }
+
   /** Receipt-only access: opens the handle without starting maintenance timers or orchestration recovery. */
   getOrchestrationDbForReceipts(): OrchestrationDb {
     return this.openOrchestrationDbHandle()
@@ -186,12 +192,7 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
    *  `onlyChat` limits a later pass to the chats it names. */
   redriveRestoredStructuredMail(onlyChat?: (sessionId: string | undefined) => boolean): void {
     const db = this._orchestrationDb
-    if (
-      !db ||
-      !this.orchestrationDbServicesStarted ||
-      this.orchestrationDbClosedForQuit ||
-      isHostShuttingDown()
-    ) {
+    if (!db || !this.orchestrationServicesRunning) {
       return
     }
     try {

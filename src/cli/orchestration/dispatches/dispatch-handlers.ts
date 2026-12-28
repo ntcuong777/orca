@@ -1,4 +1,9 @@
 import type { CommandHandler } from '../../dispatch/dispatch'
+import { RuntimeClientError } from '../../runtime/connection/types'
+import {
+  DispatchCheckpointParams,
+  DispatchCheckpointResult
+} from '#shared/rpc-contract/orchestration/orchestration-params'
 import { printOrchestrationReceipt } from '../agent-view'
 import { getOptionalStringFlag, getRequiredStringFlag } from '../../arguments/flags'
 import { callOrchestrationMutation } from '../recovery/mutation-request'
@@ -40,6 +45,35 @@ export const ORCHESTRATION_DISPATCH_HANDLER: Record<string, CommandHandler> = {
 }
 
 export const ORCHESTRATION_DISPATCH_INSPECTION_HANDLERS: Record<string, CommandHandler> = {
+  'orchestration dispatch-checkpoint': async ({ flags, client, json }) => {
+    if (
+      client.isRemote ||
+      flags.get('environment') !== 'local' ||
+      flags.has('pairing-code') ||
+      !json
+    ) {
+      throw new RuntimeClientError('invalid_argument', 'Use --environment local --json.')
+    }
+    const params = DispatchCheckpointParams.parse({
+      version: 1,
+      run: getRequiredStringFlag(flags, 'run'),
+      task: getRequiredStringFlag(flags, 'task'),
+      dispatch: getRequiredStringFlag(flags, 'dispatch')
+    })
+    const response = await client.call<unknown>('orchestration.dispatchCheckpoint', params)
+    const result = DispatchCheckpointResult.parse(response.result)
+    if (
+      result.run !== params.run ||
+      result.task !== params.task ||
+      result.dispatch !== params.dispatch
+    ) {
+      throw new RuntimeClientError('invalid_argument', 'Local dispatch checkpoint unavailable.')
+    }
+    printOrchestrationReceipt({ ...response, result }, { flags, json }, () =>
+      JSON.stringify(result)
+    )
+  },
+
   'orchestration dispatch-show': async ({ flags, client, cwd, json }) => {
     const showPreamble = flags.has('preamble') ? true : undefined
     // --from fills preview text rather than asserting caller identity, so it is intentionally unfenced.

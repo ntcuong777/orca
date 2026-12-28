@@ -187,6 +187,25 @@ export const WorkerTranscriptParams = lazyZodSchema(() =>
   })
 )
 
+export const DispatchCheckpointParams = lazyZodSchema(() => {
+  const id = z
+    .string()
+    .min(1)
+    .refine((value) => !/\s/u.test(value) && !value.includes('\0'))
+  return z.object({ version: z.literal(1), run: id, task: id, dispatch: id }).strict()
+})
+
+export const DispatchCheckpointResult = lazyZodSchema(() => {
+  const timestamp = z.string().refine((value) => {
+    const parsed = Date.parse(value)
+    return Number.isFinite(parsed) && new Date(parsed).toISOString() === value
+  })
+  return z.discriminatedUnion('present', [
+    DispatchCheckpointParams.extend({ present: z.literal(false), updatedAt: z.null() }),
+    DispatchCheckpointParams.extend({ present: z.literal(true), updatedAt: timestamp })
+  ])
+})
+
 export const DispatchShowParams = lazyZodSchema(() =>
   z.object({
     task: OptionalString,

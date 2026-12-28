@@ -26,6 +26,10 @@ import {
   type ResolvedOrchestrationRequest
 } from '../orchestration/callers/orchestration-session-caller'
 import { admitOrchestrationPeerCall } from '../orchestration/callers/orchestration-peer-caller'
+import {
+  CHECKPOINT_UNAVAILABLE,
+  admitDispatchCheckpoint
+} from '../orchestration/callers/dispatch-checkpoint-caller'
 import { waitForRestoredWorkerCallerIdentity } from '../orchestration/callers/worker-caller-identity-restore-wait'
 import { admitBotShareCall } from './bot-share-call-admission'
 import { browserTarget, reachesHostWindow } from '../../../bots/team-share/teammate-rules'
@@ -44,6 +48,13 @@ import { teammateHomeFirst } from '../../../bots/team-share/teammate-home-first'
 
 const HOST_WINDOW_REFUSAL =
   "A teammate's pages and navigation stay on their own computer, never on the host's window."
+
+export type AdmittedUnaryCall = {
+  request: RpcRequest
+  method: RpcMethod
+  params: unknown
+  caller: ResolvedOrchestrationRequest['caller']
+}
 
 type RpcRequestAdmissionDeps = {
   runtime: OrcaRuntimeService
@@ -92,17 +103,28 @@ export function admitRpcRequest<M extends RpcMethod | RpcStreamingMethod>(
     return reject(migrationFence)
   }
 
-  let peer: ReturnType<typeof admitOrchestrationPeerCall>
+  const checkpoint = rawRequest.method === 'orchestration.dispatchCheckpoint'
+  let resolved: ResolvedOrchestrationRequest | undefined
   try {
-    peer = admitOrchestrationPeerCall(runtime, rawRequest, method, options)
+    // Peer admission writes a Run and ordinary caller resolution may open a cold database.
+    resolved = checkpoint
+      ? admitDispatchCheckpoint(runtime, rawRequest, { ...options, callerScope })
+      : admitOrchestrationPeerCall(runtime, rawRequest, method, options)
   } catch (error) {
+    if (checkpoint) {
+      return reject(errorResponse(rawRequest.id, meta, 'forbidden', CHECKPOINT_UNAVAILABLE))
+    }
     return reject(mapDispatcherError(rawRequest, meta, error))
   }
 
   const admitResolved = ({ request, caller }: ResolvedOrchestrationRequest) => {
     const parsedParams = parseRpcRequestParams(request, method, meta)
     if (parsedParams.error) {
-      return reject(parsedParams.error)
+      return reject(
+        checkpoint
+          ? errorResponse(request.id, meta, 'invalid_argument', CHECKPOINT_UNAVAILABLE)
+          : parsedParams.error
+      )
     }
     if (!isTransportSupported(method)) {
       return reject(
@@ -211,8 +233,8 @@ export function admitRpcRequest<M extends RpcMethod | RpcStreamingMethod>(
       })
       .catch((error) => reject(mapDispatcherError(request, meta, error)))
   }
-  if (peer) {
-    return admitResolved(peer)
+  if (resolved) {
+    return admitResolved(resolved)
   }
   // Resolve once before parse and unary/streaming branching so both see the same caller.
   const callerField = method.orchestrationAccess?.caller

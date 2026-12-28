@@ -32,7 +32,7 @@ const ID_KINDS: ReadonlySet<OrchestrationSubjectKind> = new Set([
 export function checkPeerAccess<P>(
   access: OrchestrationMethodAccessDeclaration,
   params: P,
-  db: OrchestrationDb,
+  runtime: RpcContext['runtime'],
   peer: OrchestrationPeerCaller
 ): P {
   const { run_id: runId, home_label: label } = peer.peerRun
@@ -43,6 +43,7 @@ export function checkPeerAccess<P>(
       NO_EFFECTS
     )
   }
+  const db = runtime.getOrchestrationDb()
   const values: Record<string, unknown> =
     params && typeof params === 'object' ? { ...(params as Record<string, unknown>) } : {}
   for (const [field, kind] of access.kind === 'reads' ? [] : Object.entries(access.targets)) {

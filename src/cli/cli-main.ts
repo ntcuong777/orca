@@ -34,7 +34,7 @@ import {
   isInertAntigravityMcpConnect,
   tradeSessionToolToken
 } from './runtime/session-tool-caller'
-import { ignoresRemoteSelection } from './dispatch/remote-selection-scope'
+import { ignoresRemoteSelection, runsOnCallersOrca } from './dispatch/remote-selection-scope'
 import {
   isLocalEnvironmentSelector,
   LOCAL_ENVIRONMENT,
@@ -113,6 +113,7 @@ export async function runCliMain(
     return
   }
   const json = parsed.flags.has('json')
+  const checkpoint = parsed.commandPath.join(' ') === 'orchestration dispatch-checkpoint'
   let environmentId: string | undefined
   const localOnly = ignoresRemoteSelection(parsed.commandPath, parsed.flags)
   const onCallersOrca = runsOnCallersOrca(parsed.commandPath, parsed.flags)
@@ -225,6 +226,14 @@ export async function runCliMain(
       rawArgs: argv
     })
   } catch (error) {
+    if (checkpoint) {
+      reportCliError(
+        new RuntimeClientError('invalid_argument', 'Local dispatch checkpoint unavailable.'),
+        json
+      )
+      process.exitCode = 1
+      return
+    }
     const worktreeSelector = parsed.flags.get('worktree')
     const repoSelector = parsed.flags.get('repo')
     const terminal = parsed.flags.get('terminal')
@@ -271,19 +280,6 @@ export function runCliExecutable(argv: string[], cwd: string): Promise<void> {
       useInlineEnvironmentStoreForCli()
     }
   }).finally(closeAdmittedEnvironmentStore)
-}
-
-const ON_CALLERS_ORCA_COMMANDS: ReadonlySet<string> = new Set(['send', 'reply', 'worker-start'])
-
-function runsOnCallersOrca(
-  commandPath: readonly string[],
-  flags: ReadonlyMap<string, string | boolean>
-): boolean {
-  return (
-    commandPath[0] === 'orchestration' &&
-    ON_CALLERS_ORCA_COMMANDS.has(commandPath[1] ?? '') &&
-    flags.has('on')
-  )
 }
 
 async function runClaudeTeams(argv: string[], cwd: string): Promise<void> {

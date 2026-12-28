@@ -251,6 +251,17 @@ export function validateCommandAndFlags(specs: CommandSpec[], parsed: ParsedArgs
     )
   }
 
+  // Refuse before session-token exchange or a host lookup could contact any runtime.
+  if (
+    spec.path.join(' ') === 'orchestration dispatch-checkpoint' &&
+    (!parsed.flags.has('json') ||
+      parsed.flags.get('environment') !== 'local' ||
+      parsed.flags.has('pairing-code') ||
+      parsed.flags.has('full'))
+  ) {
+    throw new RuntimeClientError('invalid_argument', 'Use --environment local --json.')
+  }
+
   if (parsed.positionalFlagConflicts && parsed.positionalFlagConflicts.length > 0) {
     throw new RuntimeClientError(
       'invalid_argument',

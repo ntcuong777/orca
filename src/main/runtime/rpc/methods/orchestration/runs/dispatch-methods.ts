@@ -9,6 +9,7 @@ import {
   shouldUseWindowsDispatchBriefPointer
 } from '../../../../orchestration/workers/launch/dispatch-brief-delivery'
 import { ORCHESTRATION_BRIEF_METHOD } from './dispatch-brief-method'
+import { ORCHESTRATION_DISPATCH_CHECKPOINT_METHOD } from './dispatch-checkpoint-method'
 import {
   localOrchestrationCliCommand,
   resolveDispatchCliTarget
@@ -310,5 +311,6 @@ export const ORCHESTRATION_DISPATCH_METHODS = [
     }
   }),
 
+  ORCHESTRATION_DISPATCH_CHECKPOINT_METHOD,
   ORCHESTRATION_BRIEF_METHOD
 ]
