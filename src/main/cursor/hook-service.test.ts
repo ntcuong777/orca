@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import {
   existsSync,
   mkdirSync,
@@ -14,7 +15,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildWindowsHookPowerShellCommand } from '../agent-hooks/installation/commands/windows-hook-command'
 import { wrapWindowsPowerShellEncodedCommand } from '../agent-hooks/installation/commands/windows-powershell-hook-launcher'
 import { readHooksJson } from '../agent-hooks/installation/configuration/hooks-json-read'
-import { CURSOR_WINDOWS_PROMPT_WRAPPER_FILE_NAME, getWindowsManagedCommand } from './hook-script'
+import {
+  CURSOR_WINDOWS_PROMPT_WRAPPER_FILE_NAME,
+  getPosixShellManagedCommand,
+  getWindowsManagedCommand
+} from './hook-script'
 import { CursorHookService } from './hook-service'
 
 const { homedirMock } = vi.hoisted(() => ({ homedirMock: vi.fn<() => string>() }))
@@ -144,4 +149,76 @@ describe('CursorHookService Windows upgrade, refresh, and cleanup', () => {
       beforeSubmitPrompt: [{ command: 'C:/tools/user-hook.cmd' }]
     })
   })
+})
+
+describe('CursorHookService POSIX hooks.json shared between machines', () => {
+  let homeDir: string
+
+  beforeEach(() => {
+    homeDir = mkdtempSync(join(tmpdir(), 'orca-cursor-posix-'))
+    homedirMock.mockReturnValue(homeDir)
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(homeDir, { recursive: true, force: true })
+  })
+
+  it('replaces absolute-path entries from any machine with one runtime-home entry', async () => {
+    const configPath = join(homeDir, '.cursor', 'hooks.json')
+    const userCommand = '"${HOME-}/.orca/agent-hooks/cursor-hook.sh"; echo user'
+    const absoluteCommand = (home: string): string =>
+      getPosixShellManagedCommand(`${home}/.orca/agent-hooks/cursor-hook.sh`, 'stop')
+    mkdirSync(dirname(configPath), { recursive: true })
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        version: 1,
+        hooks: {
+          stop: [
+            { command: userCommand },
+            { command: absoluteCommand(homeDir) },
+            { command: absoluteCommand('/home/other') }
+          ]
+        }
+      })
+    )
+
+    const service = new CursorHookService()
+    expect(service.getStatus().state).toBe('partial')
+
+    await service.refreshManagedScripts()
+
+    const upgraded = readHooksJson(configPath)?.hooks?.stop
+    expect(upgraded).toHaveLength(2)
+    expect(upgraded?.[0]?.command).toBe(userCommand)
+    expect(upgraded?.[1]?.command).toContain('"${HOME-}/.orca/agent-hooks/cursor-hook.sh"')
+    expect(upgraded?.[1]?.command).not.toContain(homeDir)
+    expect(upgraded?.[1]?.command).not.toContain('/home/other')
+
+    expect(service.install().state).toBe('installed')
+    expect(readHooksJson(configPath)?.hooks?.stop).toHaveLength(2)
+
+    service.remove()
+    expect(readHooksJson(configPath)?.hooks).toEqual({ stop: [{ command: userCommand }] })
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'runs the script under the HOME present when the hook fires',
+    () => {
+      new CursorHookService().install()
+      const command = readHooksJson(join(homeDir, '.cursor', 'hooks.json'))?.hooks
+        ?.beforeSubmitPrompt?.[0]?.command
+      const otherHome = join(homeDir, 'other home')
+      const otherScript = join(otherHome, '.orca', 'agent-hooks', 'cursor-hook.sh')
+      mkdirSync(dirname(otherScript), { recursive: true })
+      writeFileSync(otherScript, 'printf %s "ran $ORCA_CURSOR_HOOK_RESPONSE"\n', { mode: 0o755 })
+      const run = (env: NodeJS.ProcessEnv): string =>
+        execFileSync('/bin/sh', ['-c', command!], { env, input: '{}', encoding: 'utf8' })
+
+      expect(run({ HOME: otherHome, ORCA_PANE_KEY: 'pane' })).toBe('ran {"continue":true}')
+      expect(run({ ORCA_PANE_KEY: 'pane' })).toBe('{"continue":true}\n')
+    }
+  )
 })

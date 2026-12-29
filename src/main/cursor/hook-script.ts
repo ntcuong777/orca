@@ -1,6 +1,7 @@
-import { dirname, join, win32 } from 'node:path'
+import { basename, dirname, join, win32 } from 'node:path'
 import { buildWindowsAgentHookPostCommand } from '../agent-hooks/installation/commands/windows-agent-hook-post-command'
 import { wrapPosixHookCommand } from '../agent-hooks/installation/commands/posix-hook-command'
+import { wrapRuntimeHomePosixReplyHookCommand } from '../agent-hooks/installation/commands/runtime-home-hook-command'
 import {
   buildWindowsHookPowerShellCommand,
   isSafeUnicodeWindowsBatchHookPath
@@ -131,16 +132,26 @@ export function getWindowsManagedCommand(scriptPath: string, eventName: CursorEv
   )
 }
 
+// Cursor uses the login shell; wrap the POSIX guard in sh with portable quoting.
+function wrapInPosixSh(command: string): string {
+  return `/bin/sh -c ${quoteStartupArg(command, 'posix')}`
+}
+
 export function getPosixShellManagedCommand(scriptPath: string, eventName: CursorEvent): string {
-  // Cursor uses the login shell; wrap the POSIX guard in sh with portable quoting.
-  return `/bin/sh -c ${quoteStartupArg(getPosixManagedCommand(scriptPath, eventName), 'posix')}`
+  return wrapInPosixSh(getPosixManagedCommand(scriptPath, eventName))
 }
 
 export function getManagedCommand(scriptPath: string, eventName: CursorEvent): string {
-  if (process.platform !== 'win32') {
-    return getPosixShellManagedCommand(scriptPath, eventName)
+  if (process.platform === 'win32') {
+    return getWindowsManagedCommand(scriptPath, eventName)
   }
-  return getWindowsManagedCommand(scriptPath, eventName)
+  const response = getCursorHookResponse(eventName)
+  return wrapInPosixSh(
+    wrapRuntimeHomePosixReplyHookCommand(basename(scriptPath, '.sh'), {
+      envName: CURSOR_HOOK_RESPONSE_ENV,
+      stdout: response
+    })
+  )
 }
 
 export function getManagedScript(target: 'local' | 'posix' = 'local'): string {

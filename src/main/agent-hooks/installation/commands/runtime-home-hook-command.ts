@@ -1,3 +1,4 @@
+import { quotePosixShell } from '../../../../shared/shell/launch/shell-argument-quoting'
 import { HOOK_PARENT_CAPTURE } from '../scripts/hook-process-capture'
 import {
   POSIX_HOOK_NEUTRAL_JSON_EXEC_DRAIN_COMMAND,
@@ -23,7 +24,7 @@ function assertManagedScriptBaseName(scriptBaseName: string): void {
 function buildPosixBranch(
   scriptBaseName: string,
   missingScriptFallback: string,
-  options: { requireHome?: boolean; requirePane?: boolean } = {}
+  options: { requireHome?: boolean; requirePane?: boolean; envPrefix?: string } = {}
 ): string {
   const posixScript = `"\${HOME-}/.orca/agent-hooks/${scriptBaseName}.sh"`
   const homeGuard = options.requireHome ? '[ -n "${HOME-}" ] && ' : ''
@@ -32,7 +33,23 @@ function buildPosixBranch(
     scriptBaseName === 'claude-hook' || scriptBaseName === 'openclaude-hook'
       ? HOOK_PARENT_CAPTURE
       : ''
-  return `if ${paneGuard}${homeGuard}[ -f ${posixScript} ] && [ -r ${posixScript} ] && [ -x ${posixScript} ]; then ${parentCapture}/bin/sh ${posixScript}; else ${missingScriptFallback}; fi`
+  const invocation = `${parentCapture}${options.envPrefix ?? ''}/bin/sh ${posixScript}`
+  return `if ${paneGuard}${homeGuard}[ -f ${posixScript} ] && [ -r ${posixScript} ] && [ -x ${posixScript} ]; then ${invocation}; else ${missingScriptFallback}; fi`
+}
+
+// For hosts that need a reply even when the script is gone. HOME expands when the hook fires,
+// so a config file shared between machines does not change from one to the next.
+export function wrapRuntimeHomePosixReplyHookCommand(
+  scriptBaseName: string,
+  reply: { envName: string; stdout: string }
+): string {
+  assertManagedScriptBaseName(scriptBaseName)
+  const stdout = quotePosixShell(reply.stdout)
+  return buildPosixBranch(
+    scriptBaseName,
+    `printf '%s\\n' ${stdout}; ${POSIX_HOOK_STDIN_DRAIN_COMMAND}`,
+    { requireHome: true, requirePane: true, envPrefix: `${reply.envName}=${stdout} ` }
+  )
 }
 
 // Claude echoes this command after /compact and the event is rare, so it stays short and unguarded.
