@@ -37,8 +37,7 @@ function buildPosixBranch(
   return `if ${paneGuard}${homeGuard}[ -f ${posixScript} ] && [ -r ${posixScript} ] && [ -x ${posixScript} ]; then ${invocation}; else ${missingScriptFallback}; fi`
 }
 
-// For hosts that need a reply even when the script is gone. HOME expands when the hook fires,
-// so a config file shared between machines does not change from one to the next.
+// HOME expands when the hook fires, so a hooks file shared between machines stays the same.
 export function wrapRuntimeHomePosixReplyHookCommand(
   scriptBaseName: string,
   reply: { envName: string; stdout: string }
