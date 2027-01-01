@@ -122,6 +122,7 @@ validation-screenshots/
 .stably-browser
 
 # Local scratch notes and PR evidence screenshots (not part of the product).
+/.worktrees/
 /notes/
 /pr-evidence/
 
