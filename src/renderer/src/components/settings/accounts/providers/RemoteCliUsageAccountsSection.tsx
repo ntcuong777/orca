@@ -9,7 +9,6 @@ import {
   applyOwnerAccountsSnapshot,
   currentOwnerAccountsStream
 } from '@/runtime/provider-accounts/observations/owner-accounts-stream'
-import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
 import type {
   ProviderRateLimits,
   RateLimitState
@@ -19,6 +18,8 @@ import { clampUsedPercent } from '../../../../../../shared/agent-usage/display/u
 import { formatRateLimitUserFacingError } from '../../../../../../shared/agent-usage/status-copy/rate-limit-user-facing-error'
 import { Badge } from '../../../ui/badge'
 import { Button } from '../../../ui/button'
+import { needsKeychainPermission } from '../../../status-bar/usage/usage-roster-row-state'
+import { UsageUpdatedAge } from '../../../status-bar/usage/provider-usage-panel'
 import { useUsageAfterReset } from '../../../status-bar/usage/useResetCountdownClock'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { AccountProvider } from '../account-provider'
@@ -55,7 +56,7 @@ export async function refreshRemoteCliUsage(args: {
 }): Promise<void> {
   const startedOn = currentOwnerAccountsStream(args.environmentId)
   try {
-    const snapshot = await callRuntimeRpc<ProviderAccountsSnapshot>(
+    const snapshot = await callRuntimeRpc(
       { kind: 'environment', environmentId: args.environmentId },
       'accounts.list',
       { refreshUsage: true, refreshProvider: args.provider },
@@ -208,6 +209,22 @@ export function RemoteCliUsageAccountsSection({
             <p className="text-xs text-muted-foreground">
               {t('auto.components.settings.GrokAccountsSection.ad47a33f72', 'Loading…')}
             </p>
+          ) : usage && needsKeychainPermission(usage) ? (
+            <>
+              <p className="text-xs font-medium">
+                {t(
+                  'auto.components.settings.CursorAccountsSection.permissionNeeded',
+                  'Click Refresh usage to read your Cursor usage'
+                )}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  'auto.components.settings.RemoteCliUsageAccountsSection.permissionNeededHelp',
+                  "macOS may ask about Cursor's Keychain entry on {{server}}. Answer there, and choose Always Allow to be asked only once.",
+                  { server: hostLabel }
+                )}
+              </p>
+            </>
           ) : signedIn ? (
             <>
               <p className="truncate text-xs font-medium">
@@ -285,6 +302,11 @@ export function RemoteCliUsageAccountsSection({
                   {t('auto.components.settings.GrokAccountsSection.c6d1a8f4e2', 'Resets {{when}}', {
                     when: grokWindow.resetDescription
                   })}
+                </span>
+              ) : null}
+              {usage?.status === 'error' ? (
+                <span className="text-muted-foreground">
+                  <UsageUpdatedAge updatedAt={usage.updatedAt} />
                 </span>
               ) : null}
             </div>

@@ -1,6 +1,4 @@
-import { app } from 'electron'
-import { pluginHostVersion } from '../../../shared/plugins/installation/plugin-host-version'
-import type { DesktopCore } from '../../core-desktop/desktop-core'
+import type { PluginStartupState } from './plugin-startup-state'
 import type { Store } from '../../persistence/loading-store/store'
 import { approveBundledPluginsFromStore } from '../../plugins/bootstrap/plugin-bundled-approval'
 import { PluginBundledBootstrapCoordinator } from '../../plugins/bootstrap/plugin-bundled-bootstrap-coordinator'
@@ -9,25 +7,29 @@ import { SETUP_TRUSTED_PLUGIN_LIST_PATH } from '../../plugins/bootstrap/plugin-s
 import { createSetupTrustedPluginRun, keepsSetupPluginOff } from './setup-trusted-plugin-startup'
 // FORK(trusted-plugin) end
 import type { clearRemovedPluginSettings } from '../../plugins/installation/plugin-removal-settings'
-import type { clearPluginFrameStorage } from '../../plugins/panels/guest-isolation/plugin-frame-guest-sessions'
+import type { PluginStartupHost } from './main-process-plugins'
 import type { markPendingPluginFrameClear } from '../../plugins/panels/guest-isolation/plugin-frame-storage-cleanup'
 import type { PluginService } from '../../plugins/plugin-service'
 import { isPluginSystemEffectivelyEnabled } from './idle-plugin-inventory'
 
 /** Defers loading bundled-plugin retirement helpers while keeping startup bootstrap in the plugin-startup chunk. */
 export function createLazyBundledPluginBootstrapRequester(
-  core: DesktopCore,
+  // FORK(trusted-plugin) begin: only these services participate in the bootstrap
+  // was: core: PluginStartupState,
+  core: Pick<PluginStartupState, 'pluginService' | 'pluginKillListService'>,
+  // FORK(trusted-plugin) end
   store: Store,
   pluginService: PluginService,
-  // FORK(trusted-plugin) begin: the caller undoes the settings subscription
-  // was: bundledPluginRoot: string
   bundledPluginRoot: string,
+  // FORK(trusted-plugin) begin: the caller undoes the settings subscription
+  // was: inputs: Pick<PluginStartupHost, 'userDataPath' | 'hostVersion' | 'loadFrameStorageClear'>
+  inputs: Pick<PluginStartupHost, 'userDataPath' | 'hostVersion' | 'loadFrameStorageClear'>,
   registerRollback: (undo: () => void) => void
   // FORK(trusted-plugin) end
 ): () => void {
   type RetirementHelpers = {
     clearRemovedPluginSettings: typeof clearRemovedPluginSettings
-    clearPluginFrameStorage: typeof clearPluginFrameStorage
+    clearPluginFrameStorage: Awaited<ReturnType<PluginStartupHost['loadFrameStorageClear']>>
     markPendingPluginFrameClear: typeof markPendingPluginFrameClear
   }
   let retirementHelpers: RetirementHelpers | null = null
@@ -35,11 +37,11 @@ export function createLazyBundledPluginBootstrapRequester(
     if (!retirementHelpers) {
       const [
         { clearRemovedPluginSettings },
-        { clearPluginFrameStorage },
+        clearPluginFrameStorage,
         { markPendingPluginFrameClear }
       ] = await Promise.all([
         import('../../plugins/installation/plugin-removal-settings'),
-        import('../../plugins/panels/guest-isolation/plugin-frame-guest-sessions'),
+        inputs.loadFrameStorageClear(),
         import('../../plugins/panels/guest-isolation/plugin-frame-storage-cleanup')
       ])
       retirementHelpers = {
@@ -55,7 +57,7 @@ export function createLazyBundledPluginBootstrapRequester(
   // Load both retirement helpers and persist pending-clear marker before removal starts.
   const beforeRetire = async (pluginKey: string): Promise<void> => {
     const helpers = await loadRetirementHelpers()
-    await helpers.markPendingPluginFrameClear(app.getPath('userData'), pluginKey)
+    await helpers.markPendingPluginFrameClear(inputs.userDataPath, pluginKey)
     helpers.clearRemovedPluginSettings(store, pluginKey, {
       keepDisabled: keepsSetupPluginOff(store, pluginKey)
     })
@@ -70,15 +72,15 @@ export function createLazyBundledPluginBootstrapRequester(
   const getCoordinator = (): PluginBundledBootstrapCoordinator =>
     (coordinator ??= new PluginBundledBootstrapCoordinator({
       root: bundledPluginRoot,
-      userDataPath: app.getPath('userData'),
-      hostVersion: pluginHostVersion(app.getVersion()),
+      userDataPath: inputs.userDataPath,
+      hostVersion: inputs.hostVersion,
       isEnabled: () => isPluginSystemEffectivelyEnabled(store.getSettings()),
       blockedPluginReason: (pluginKey) => core.pluginKillListService?.reason(pluginKey) ?? null,
       // FORK(trusted-plugin) begin: shared with the setup run
       // was: // Load both retirement helpers and persist pending-clear marker before removal starts.
       // was: beforeRetire: async (pluginKey) => {
       // was:   const helpers = await loadRetirementHelpers()
-      // was:   await helpers.markPendingPluginFrameClear(app.getPath('userData'), pluginKey)
+      // was:   await helpers.markPendingPluginFrameClear(inputs.userDataPath, pluginKey)
       // was:   helpers.clearRemovedPluginSettings(store, pluginKey)
       // was: },
       // was: afterRetire: async (pluginKey) => {
@@ -99,10 +101,10 @@ export function createLazyBundledPluginBootstrapRequester(
         ? {
             afterBootstrap: createSetupTrustedPluginRun({
               listPath: SETUP_TRUSTED_PLUGIN_LIST_PATH,
-              userDataPath: app.getPath('userData'),
+              userDataPath: inputs.userDataPath,
               store,
               pluginService,
-              hostVersion: pluginHostVersion(app.getVersion()),
+              hostVersion: inputs.hostVersion,
               killListReason: (pluginKey) => core.pluginKillListService?.reason(pluginKey) ?? null,
               beforeRetire,
               afterRetire

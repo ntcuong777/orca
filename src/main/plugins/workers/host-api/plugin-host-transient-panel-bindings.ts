@@ -9,13 +9,17 @@ export const PLUGIN_TRANSIENT_PANEL_HANDLERS = {
     PLUGIN_HOST_API['panel.showTransient'],
     async ({ panelId, input }, { pluginId, scope }) => {
       scope.assertActive()
-      const reply = await askPluginHostRenderer({
-        kind: 'show-transient-panel',
-        pluginKey: pluginId,
-        panelId,
-        handle: randomUUID(),
-        ...(input === undefined ? {} : { input })
-      })
+      const reply = await askPluginHostRenderer(
+        {
+          kind: 'show-transient-panel',
+          pluginKey: pluginId,
+          panelId,
+          handle: randomUUID(),
+          ...(input === undefined ? {} : { input })
+        },
+        pluginId,
+        scope
+      )
       if (!reply.transientPanelHandle) {
         throw new PluginHostCallError('action_failed', 'The desktop did not return a panel handle')
       }
@@ -26,12 +30,16 @@ export const PLUGIN_TRANSIENT_PANEL_HANDLERS = {
     PLUGIN_HOST_API['panel.dismissTransient'],
     async ({ panelId, handle }, { pluginId, scope }) => {
       scope.assertActive()
-      await askPluginHostRenderer({
-        kind: 'dismiss-transient-panel',
-        pluginKey: pluginId,
-        panelId,
-        handle
-      })
+      await askPluginHostRenderer(
+        {
+          kind: 'dismiss-transient-panel',
+          pluginKey: pluginId,
+          panelId,
+          handle
+        },
+        pluginId,
+        scope
+      )
       return { ok: true as const }
     }
   )

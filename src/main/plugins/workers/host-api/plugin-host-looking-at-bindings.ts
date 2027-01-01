@@ -15,20 +15,26 @@ export const PLUGIN_LOOKING_AT_HANDLERS = {
   // FORK(prompt-whole-command) end
   'chat.reveal': bind(
     api['chat.reveal'],
-    async ({ workspaceId, chatSessionId, messageId }, { scope }) => {
+    async ({ workspaceId, chatSessionId, messageId }, { pluginId, scope, services }) => {
+      const wslHosts = (await services.wslHosts?.list().catch(() => null)) ?? null
       scope.assertActive()
-      await askPluginHostRenderer({
-        kind: 'reveal-chat',
-        worktreeId: workspaceId,
-        chatSessionId,
-        ...(messageId ? { messageId } : {})
-      })
+      await askPluginHostRenderer(
+        {
+          kind: 'reveal-chat',
+          worktreeId: workspaceId,
+          chatSessionId,
+          wslHosts,
+          ...(messageId ? { messageId } : {})
+        },
+        pluginId,
+        scope
+      )
       return { opened: true as const }
     }
   ),
   'context.readLookingAt': bind(api['context.readLookingAt'], async (_params, ctx) => {
     ctx.scope.assertActive()
-    const reply = await askPluginHostRenderer({ kind: 'read-looking-at' })
+    const reply = await askPluginHostRenderer({ kind: 'read-looking-at' }, ctx.pluginId, ctx.scope)
     if (!reply.lookingAt) {
       return null
     }

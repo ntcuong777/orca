@@ -5,7 +5,7 @@ import type {
   PluginUsageLimit
 } from '../../../shared/plugins/events/plugin-chat-facts'
 import { PLUGIN_WORKSPACE_LABEL_MAX_LENGTH } from '../../../shared/plugins/workers/plugin-host-api'
-import type { EnrichedAgentHookEventPayload } from '../../agent-hooks/server/server-types'
+import type { EnrichedAgentHookEventPayload } from '../../agent-hooks/server/rows/status-row-types'
 import { detectTerminalUsageLimit } from '../../runtime/terminal/recovery/terminal-usage-limit-detect'
 
 type StatusRow = EnrichedAgentHookEventPayload & { pluginChat?: PluginChatFacts }

@@ -1,7 +1,7 @@
 import { chmod, lstat, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { vi } from 'vitest'
+import { vi, type MockInstance } from 'vitest'
 import type { RootOwnedPathHost } from '../../filesystem/root-owned-path'
 import type { Store } from '../../persistence/loading-store/store'
 import { hashPluginTree } from '../../plugins/artifacts/plugin-content-hash'
@@ -36,7 +36,7 @@ export let service: PluginService
 export const killed: string[] = []
 /** What the faked computer says of a path; everything else is root's and not writable by others. */
 export const owners = new Map<string, { uid: number; mode: number }>()
-let warnings: ReturnType<typeof vi.spyOn>
+let warnings: MockInstance<typeof console.warn>
 let listeners: ((updates: Partial<Settings>) => void)[]
 
 // Why faked ownership: a test can create nothing that root owns. Links and files are real.

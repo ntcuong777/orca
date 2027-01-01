@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs'
 import { chmod, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DesktopCore } from '../../core-desktop/desktop-core'
 import { resolveRootOwned, type RootOwnedPathHost } from '../../filesystem/root-owned-path'
 import type * as ListModule from '../../plugins/bootstrap/plugin-setup-trusted-list'
 import type * as TeamInstallPolicy from '../../plugins/installation/plugin-team-install-policy'
@@ -63,8 +62,7 @@ function onlyOwner(path: string, owner: { uid: number; mode: number }): void {
 /** The computer as the app's own wiring sees it: its constant list path and its file owners. */
 const computer = vi.hoisted(() => ({
   listPath: '',
-  host: undefined as RootOwnedPathHost | undefined,
-  userDataPath: ''
+  host: undefined as RootOwnedPathHost | undefined
 }))
 vi.mock('../../plugins/bootstrap/plugin-setup-trusted-list', async (importOriginal) => {
   const real = await importOriginal<typeof ListModule>()
@@ -77,22 +75,17 @@ vi.mock('../../plugins/bootstrap/plugin-setup-trusted-list', async (importOrigin
       real.readSetupTrustedPluginList(path, host ?? computer.host)
   }
 })
-vi.mock('electron', () => ({
-  app: { getPath: () => computer.userDataPath, getVersion: () => '1.4.322' }
-}))
-vi.mock('../../plugins/panels/guest-isolation/plugin-frame-guest-sessions', () => ({
-  clearPluginFrameStorage: async () => {}
-}))
 
 /** The app's own wiring, from the function main calls. Resolves when what it started has ended. */
 async function appStarts(): Promise<{ settled: () => Promise<void> }> {
   await launchService()
   const requests = vi.spyOn(PluginBundledBootstrapCoordinator.prototype, 'request')
   const request = createLazyBundledPluginBootstrapRequester(
-    { pluginService: service, pluginKillListService: null } as unknown as DesktopCore,
+    { pluginService: service, pluginKillListService: null },
     store,
     service,
     join(root, 'release'),
+    { userDataPath, hostVersion: HOST_VERSION, loadFrameStorageClear: async () => async () => {} },
     () => {}
   )
   // As main does after it: a changed development folder list is discovered again.
@@ -116,7 +109,6 @@ describe.skipIf(process.platform !== 'linux')('plugins this computer trusts', ()
     await setUpComputer()
     computer.listPath = listPath
     computer.host = host()
-    computer.userDataPath = userDataPath
     team.blocked = []
     team.memberSources = true
   })

@@ -6,12 +6,12 @@ import {
   PLUGIN_CONTENT_HASH_PATTERN,
   upsertPluginLock,
   type PluginLockEntry
-} from '../../../shared/plugins/installation/plugin-install-lockfile'
+} from '#shared/plugins/installation/plugin-install-lockfile'
 // FORK(trusted-plugin) begin: import
 import {
   hasSetupTrustedMark,
   recordedPluginInstall
-} from '../../../shared/plugins/installation/plugin-setup-trusted'
+} from '#shared/plugins/installation/plugin-setup-trusted'
 // FORK(trusted-plugin) end
 import {
   readPluginCurrentPointer,

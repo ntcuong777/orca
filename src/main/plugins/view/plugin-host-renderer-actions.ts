@@ -1,22 +1,31 @@
 import {
   PLUGIN_VIEW_NO_WORKSPACE_CODE,
   type PluginViewReply,
+  type PluginViewWslHost,
   type PluginViewRequestBody
 } from '../../../shared/plugins/view/plugin-view-protocol'
 import type { PluginCommandAliasActionId } from '../../../shared/plugins/contributions/plugin-command-actions'
 import { errorMessage } from '../../../shared/errors/error-message'
-import { PluginHostCallError } from '../workers/host-api/plugin-host-call-scope'
+import {
+  PluginHostCallError,
+  type PluginHostCallScope
+} from '../workers/host-api/plugin-host-call-scope'
+
+type WslHosts = readonly PluginViewWslHost[] | null
 
 /** What a worker's `editor.open` and `commands.run` ask of Orca's window. */
 export type PluginHostRendererActions = {
-  openFile(worktreeId: string, relativePath: string): Promise<void>
+  openFile(worktreeId: string, relativePath: string, wslHosts: WslHosts): Promise<void>
   runAction(action: PluginCommandAliasActionId): Promise<void>
-  openFolderWorkspace(folderWorkspaceId: string): Promise<void>
+  openFolderWorkspace(folderWorkspaceId: string, wslHosts: WslHosts): Promise<void>
+  openWslHostWorkspace(workspaceId: string, wslHosts: WslHosts): Promise<void>
 }
 
 /** Sends one request to the main window's renderer; null when there is no window to ask. */
 export type PluginHostRendererRequest = (
-  body: PluginViewRequestBody
+  body: PluginViewRequestBody,
+  pluginKey: string,
+  scope: PluginHostCallScope
 ) => Promise<PluginViewReply> | null
 
 // Set by the desktop app's view binding (Electron stays out of this module); null in headless serve.
@@ -26,13 +35,13 @@ export function setPluginHostRendererRequest(next: PluginHostRendererRequest | n
   request = next
 }
 
-// FORK(desk-hooks) begin: other fork host methods send their own requests and read the reply
-// was: async function ask(body: PluginViewRequestBody): Promise<void> {
+// FORK(desk-hooks) begin: share the scoped relay with host methods that read the reply
 export async function askPluginHostRenderer(
-  body: PluginViewRequestBody
+  body: PluginViewRequestBody,
+  pluginKey: string,
+  scope: PluginHostCallScope
 ): Promise<Extract<PluginViewReply, { ok: true }>> {
-  // FORK(desk-hooks) end
-  const pending = request?.(body) ?? null
+  const pending = request?.(body, pluginKey, scope) ?? null
   if (!pending) {
     throw new PluginHostCallError('unavailable', 'Orca has no window open to do this in')
   }
@@ -44,22 +53,29 @@ export async function askPluginHostRenderer(
       reply.code === PLUGIN_VIEW_NO_WORKSPACE_CODE || reply.code === 'action_unavailable'
     throw new PluginHostCallError(unavailable ? 'unavailable' : 'action_failed', reply.message)
   }
-  // FORK(desk-hooks) begin: the reply carries what was read
   return reply
-  // FORK(desk-hooks) end
 }
+// FORK(desk-hooks) end
 
-export function getPluginHostRendererActions(): PluginHostRendererActions | null {
+export function getPluginHostRendererActions(
+  pluginKey: string,
+  scope: PluginHostCallScope
+): PluginHostRendererActions | null {
+  // FORK(desk-hooks) begin: delegate to the reply-reading relay
+  // was: async function ask(body: PluginViewRequestBody): Promise<void> { ... }
+  async function ask(body: PluginViewRequestBody): Promise<void> {
+    await askPluginHostRenderer(body, pluginKey, scope)
+  }
+  // FORK(desk-hooks) end
   return request
     ? {
-        // FORK(desk-hooks) begin: `ask` is exported under its own name
-        // was: ask({ kind: ... }) in the three entries
-        openFile: (worktreeId, relativePath) =>
-          askPluginHostRenderer({ kind: 'open-file', worktreeId, relativePath }).then(() => {}),
-        runAction: (action) => askPluginHostRenderer({ kind: 'run-action', action }).then(() => {}),
-        openFolderWorkspace: (folderWorkspaceId) =>
-          askPluginHostRenderer({ kind: 'open-folder-workspace', folderWorkspaceId }).then(() => {})
-        // FORK(desk-hooks) end
+        openFile: (worktreeId, relativePath, wslHosts) =>
+          ask({ kind: 'open-file', worktreeId, relativePath, wslHosts }),
+        runAction: (action) => ask({ kind: 'run-action', action }),
+        openFolderWorkspace: (folderWorkspaceId, wslHosts) =>
+          ask({ kind: 'open-folder-workspace', folderWorkspaceId, wslHosts }),
+        openWslHostWorkspace: (workspaceId, wslHosts) =>
+          ask({ kind: 'open-wsl-host-workspace', workspaceId, wslHosts })
       }
     : null
 }

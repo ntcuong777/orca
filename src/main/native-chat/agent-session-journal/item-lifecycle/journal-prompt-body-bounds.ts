@@ -6,8 +6,8 @@ import type {
   AgentJournalQuestion,
   AgentJournalQuestionItem,
   AgentJournalFreeTextInput
-} from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import { isPlanApprovalSubject } from '../../../../shared/agent-session/requests/prompts/agent-session-approval-subject'
+} from '#shared/agent-session/journal/agent-session-journal-types'
+import { isPlanApprovalSubject } from '#shared/agent-session/requests/prompts/agent-session-approval-subject'
 import { boundInlineText, boundPayload } from './journal-payload-bounds'
 // FORK(prompt-whole-command) begin: what recording a cut needs
 import {

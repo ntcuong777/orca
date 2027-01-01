@@ -1,9 +1,10 @@
-import type { PluginCapabilityKind } from '../../../../shared/plugins/capabilities/plugin-capabilities'
+import type { PluginCapabilityKind } from '#shared/plugins/capabilities/plugin-capabilities'
 import type { ValidDiscoveredPlugin } from '../../discovery/plugin-discovery'
 // FORK(trusted-plugin) begin: a copy the setup vouches for
 import { pluginMayCallProposed } from '../../discovery/plugin-setup-vouched'
 // FORK(trusted-plugin) end
 import type { PluginWorkerSpawnSpec } from '../worker-supervision/plugin-worker-startup'
+import { pluginHoldsConnection } from './plugin-chat-app-connection'
 import { pluginNeedsResidentWorker } from './plugin-resident-worker'
 
 export function buildPluginWorkerSpawnSpec(
@@ -27,6 +28,7 @@ export function buildPluginWorkerSpawnSpec(
     ...(pluginMayCallProposed(plugin) ? { allowProposed: true as const } : {}),
     // FORK(trusted-plugin) end
     ...(pluginNeedsResidentWorker(plugin.manifest) ? { keepWarm: true as const } : {}),
+    ...(pluginHoldsConnection(plugin.manifest) ? { holdsConnection: true as const } : {}),
     grantedCapabilities
   }
 }

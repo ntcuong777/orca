@@ -2,7 +2,7 @@
 // not asked about because they start no process.
 import { getConnectionExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { isRestoreSpawnIntent } from '../../../../shared/terminal/pty/admission/spawn-admission-contract'
-import { attachOnlyViewOf } from '../pane/attach-only-view'
+import { attachOnlyViewOf } from '../../../pty/delivery/attach-only-view'
 import { getProvider } from '../../../providers/pty/registry'
 
 export type AgentLaunchHookStart = {

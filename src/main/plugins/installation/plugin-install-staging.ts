@@ -1,6 +1,6 @@
 // FORK(trusted-plugin) begin: read-only store sources
-// was: import { mkdir, realpath, rm } from 'node:fs/promises'
-import { mkdir, realpath } from 'node:fs/promises'
+// was: import { lstat, mkdir, realpath, rm } from 'node:fs/promises'
+import { lstat, mkdir, realpath } from 'node:fs/promises'
 // FORK(trusted-plugin) end
 import { join, relative, resolve, sep } from 'node:path'
 import {
@@ -29,6 +29,7 @@ import { renameWithWindowsRetry } from '../../filesystem/windows-rename-retry'
 import { hashPluginTree } from '../artifacts/plugin-content-hash'
 import { verifyHashAddressedPluginContent } from '../artifacts/plugin-content-integrity'
 import { publishPluginInstall } from './plugin-install-publication'
+import { discardUnpublishedPluginVersion } from './plugin-install-provenance'
 // FORK(trusted-plugin) begin: import
 import { makePluginFoldersRemovable, removePluginTree } from './plugin-removable-folders'
 // FORK(trusted-plugin) end
@@ -64,14 +65,20 @@ async function readInstallManifest(
   rootDir: string,
   hostVersion: string
 ): Promise<{ ok: true; manifest: PluginManifest } | { ok: false; error: string }> {
-  let raw: unknown
+  let rawText: string
   try {
-    raw = JSON.parse(await readPluginManifestText(rootDir))
+    rawText = await readPluginManifestText(rootDir)
   } catch (error) {
     return {
       ok: false,
       error: `unreadable ${PLUGIN_MANIFEST_FILENAME}: ${errorMessage(error)}`
     }
+  }
+  let raw: unknown
+  try {
+    raw = JSON.parse(rawText)
+  } catch (error) {
+    return { ok: false, error: `invalid manifest: ${errorMessage(error)}` }
   }
   const parsed = parseHostPluginManifest(raw)
   if (!parsed.ok) {
@@ -213,6 +220,7 @@ export async function installStagedPluginTree(input: {
     rootDir: versionDir,
     contentHash: sourceInspection.contentHash
   })
+  let addedVersion = false
   if (!existing.ok) {
     const stagedVersionDir = `${versionDir}.staging`
     try {
@@ -258,10 +266,16 @@ export async function installStagedPluginTree(input: {
         return { ok: false, error: `copied artifact validation failed: ${copiedArtifacts.error}` }
       }
       // A damaged directory goes only once its replacement is proven to be the bytes it is named for.
-      // FORK(trusted-plugin) begin: read-only copies go too
-      // was: await rm(versionDir, { recursive: true, force: true })
-      await removePluginTree(versionDir)
-      // FORK(trusted-plugin) end
+      addedVersion = await lstat(versionDir).then(
+        () => false,
+        (error: NodeJS.ErrnoException) => error.code === 'ENOENT'
+      )
+      if (!addedVersion) {
+        // FORK(trusted-plugin) begin: read-only copies go too
+        // was: await rm(versionDir, { recursive: true, force: true })
+        await removePluginTree(versionDir)
+        // FORK(trusted-plugin) end
+      }
       await renameWithWindowsRetry(stagedVersionDir, versionDir)
     } catch (error) {
       return { ok: false, error: errorMessage(error) }
@@ -307,6 +321,9 @@ export async function installStagedPluginTree(input: {
     await input.beforePublish?.()
     await publishPluginInstall({ pluginsDir: input.pluginsDir, pluginDir, entry })
   } catch (error) {
+    if (addedVersion) {
+      await discardUnpublishedPluginVersion(pluginDir, entry.contentHash).catch(() => undefined)
+    }
     return { ok: false, error: errorMessage(error) }
   }
   return {

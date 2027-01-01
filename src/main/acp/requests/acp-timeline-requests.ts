@@ -1,11 +1,17 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import {
   formatToolInput,
+  // FORK(prompt-whole-command) begin
+  MAX_TOOL_DETAIL_LENGTH,
+  // FORK(prompt-whole-command) end
   truncateToolDetail
-} from '../../../shared/native-chat/tools/native-chat-tool-summary'
-import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
-import { isPlainRecord } from '../../../shared/validation/plain-record'
+} from '#shared/native-chat/tools/native-chat-tool-summary'
+import { sliceAtCodeUnitLimit } from '#shared/text/surrogate-safe-text-slice'
+import { isPlainRecord } from '#shared/validation/plain-record'
+import { fileChangeApprovalDetail } from '../../native-chat/agent-session-journal/item-lifecycle/journal-file-change-approval-detail'
+import { boundJournalPromptText } from '../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
+import { boundedPatch } from '../../native-chat/agent-session-timeline/provider-timeline-bounded-patch'
 import type { ProviderTimelineEvent } from '../../native-chat/agent-session-timeline/provider-timeline-event'
 import {
   pendingAcpResolution,
@@ -26,14 +32,14 @@ import {
   type AgentJournalApprovalItem,
   // FORK(prompt-whole-command) end
   type AgentJournalToolCallItem
-} from '../../../shared/agent-session/journal/agent-session-journal-types'
+} from '#shared/agent-session/journal/agent-session-journal-types'
 // FORK(prompt-whole-command) begin: what the added prompt fields need
 import {
   promptCharacterCut,
   promptInputJson,
-  withPromptCuts
-} from '../../../shared/agent-session/journal/agent-session-journal-prompt-facts'
-import { MAX_TOOL_DETAIL_LENGTH } from '../../../shared/native-chat/tools/native-chat-tool-summary'
+  withPromptCuts,
+  type AgentJournalPromptCut
+} from '#shared/agent-session/journal/agent-session-journal-prompt-facts'
 import {
   boundJournalPromptInput,
   journalMarkedTextCut
@@ -54,7 +60,11 @@ export function acpPermissionPresentation(
   if (!request) {
     throw new AcpRpcError(-32602, 'Invalid ACP permission request')
   }
-  const { toolCall, options } = request
+  const { options, toolCall: sent } = request
+  const command = isPlainRecord(sent.rawInput) ? sent.rawInput.command : undefined
+  // OpenCode's title is the command; its arguments say it too, and where it runs.
+  const isTitle = typeof command === 'string' && command.trim() === sent.title?.trim()
+  const toolCall = isTitle ? { ...sent, title: undefined, name: sent.name ?? 'shell' } : sent
   const plan = dialect?.planApproval?.(toolCall)
   const untitled = !plan && !toolCall.title
   const announced = untitled ? call?.() : undefined
@@ -71,6 +81,8 @@ export function acpPermissionPresentation(
     said.length > REASON_MAX_CHARS
       ? `${sliceAtCodeUnitLimit(said, REASON_MAX_CHARS)}${description === undefined ? '…' : ''}`
       : said
+  const { detail: toolDetail, cuts: detailCuts } = toolInputDetail(input)
+  const detail = toolDetail ?? proposedEdits(toolCall)
   return {
     body: boundJournalPromptInput(
       withPromptCuts<AgentJournalApprovalItem>(
@@ -83,10 +95,10 @@ export function acpPermissionPresentation(
           ...(toolName ? { toolName } : {}),
           ...(about ? { description: about } : {}),
           ...(plan ? { subject: plan } : {}),
-          detail: toolInputDetail(input),
+          detail,
           options: options.map((option) => ({
             id: option.optionId,
-            label: dialect?.permissionOptionLabel?.(option) ?? option.name,
+            label: dialect?.permissionOptionLabel?.(option, toolCall) ?? option.name,
             ...(isAgentJournalPromptIntent(option.kind) ? { intent: option.kind } : {})
           })),
           resolution: pendingAcpResolution
@@ -95,7 +107,8 @@ export function acpPermissionPresentation(
         },
         [
           promptCharacterCut('description', said, REASON_MAX_CHARS),
-          promptCharacterCut('detail', formatToolInput(input), MAX_TOOL_DETAIL_LENGTH),
+          ...detailCuts,
+          toolDetail === null && detail !== null ? journalMarkedTextCut('detail', detail) : null,
           // A dialect bounds a long plan with a mark only.
           plan ? journalMarkedTextCut('subject.text', plan.text) : null
         ]
@@ -182,9 +195,64 @@ function permissionReason({ title, rawInput, content }: ToolCallUpdate): string 
   // FORK(prompt-whole-command) end
 }
 
-function toolInputDetail(input: unknown): string | null {
-  const detail = truncateToolDetail(formatToolInput(input))
-  return detail === '' || detail === '{}' || detail === '[]' ? null : detail
+// FORK(prompt-whole-command) begin: account for cuts in upstream's command-first display
+// was: function toolInputDetail(input: unknown): string | null {
+function toolInputDetail(input: unknown): {
+  detail: string | null
+  cuts: (AgentJournalPromptCut | null)[]
+} {
+  if (isPlainRecord(input) && typeof input.command === 'string') {
+    // Whole and first: only the other arguments are cut, and the detail stays readable JSON.
+    const { command, ...others } = input
+    const args = JSON.stringify(others)
+    const rest = truncateToolDetail(args)
+    const shown = rest.endsWith('}') ? others : { otherArguments: rest }
+    const boundedCommand = boundJournalPromptText(command)
+    // was: return formatToolInput({ command: boundJournalPromptText(command), ...shown })
+    return {
+      detail: formatToolInput({ command: boundedCommand, ...shown }),
+      cuts: [
+        journalMarkedTextCut('detail.command', boundedCommand),
+        promptCharacterCut('detail.otherArguments', args, MAX_TOOL_DETAIL_LENGTH)
+      ]
+    }
+  }
+  // was: const detail = truncateToolDetail(formatToolInput(input))
+  const original = formatToolInput(input)
+  const detail = truncateToolDetail(original)
+  return {
+    detail: detail === '' || detail === '{}' || detail === '[]' ? null : detail,
+    cuts: [promptCharacterCut('detail', original, MAX_TOOL_DETAIL_LENGTH)]
+  }
+}
+// FORK(prompt-whole-command) end
+
+const EDIT_DETAIL_LIMITS = { inlineHeadBytes: 64 * 1024 }
+// One request can name many files and is presented on the main process.
+const REQUEST_DIFF_BUDGET_MS = 4
+
+/** The request's diffs, which its title leaves out. OpenCode's title is the file's path. */
+function proposedEdits({ title, content }: ToolCallUpdate): string | null {
+  const deadline = performance.now() + REQUEST_DIFF_BUDGET_MS
+  let diffLength = 0
+  const edits = (content ?? []).flatMap((block) => {
+    if (block.type !== 'diff') {
+      return []
+    }
+    const label = block.path === title ? '' : block.path
+    if (diffLength >= EDIT_DETAIL_LIMITS.inlineHeadBytes) {
+      return [{ path: block.path, label, diff: '' }]
+    }
+    const patch = boundedPatch(block.path, block.oldText ?? null, block.newText, {
+      fullDiffTextLimit: 0,
+      timeoutMs: deadline - performance.now()
+    })
+    const hunks = patch.search(/^@@ /m)
+    const diff = hunks === -1 ? '' : patch.slice(hunks).replace(/\n$/, '')
+    diffLength += diff.length
+    return [{ path: block.path, label, diff }]
+  })
+  return fileChangeApprovalDetail(edits, EDIT_DETAIL_LIMITS)
 }
 
 /** The running call a request names, with its whole input; undefined once it settled or its turn ended. */

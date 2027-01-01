@@ -7,17 +7,20 @@ import type {
 import type { AgentJournalItemIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 import {
   formatToolInput,
+  // FORK(prompt-whole-command) begin
+  MAX_TOOL_DETAIL_LENGTH,
+  // FORK(prompt-whole-command) end
   truncateToolDetail
 } from '../../../../shared/native-chat/tools/native-chat-tool-summary'
 import { isPlanApprovalSubject } from '../../../../shared/agent-session/requests/prompts/agent-session-approval-subject'
 import { askOptionPreview } from '../../../../shared/native-chat/input/questions/native-chat-ask-option-preview'
 import { boundJournalPromptBody } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-prompt-body-bounds'
+import { claudeEditApprovalDetail } from './claude-edit-approval-detail'
 // FORK(prompt-whole-command) begin: what the added prompt fields need
 import {
   promptCharacterCut,
   promptInputJson
 } from '../../../../shared/agent-session/journal/agent-session-journal-prompt-facts'
-import { MAX_TOOL_DETAIL_LENGTH } from '../../../../shared/native-chat/tools/native-chat-tool-summary'
 // FORK(prompt-whole-command) end
 import { claudeRecord, claudeText } from './claude-structured-item-translation'
 import type { ClaudePendingPrompt } from '../permissions/claude-prompt-registry'
@@ -55,14 +58,16 @@ export function claudePromptIdentity(input: {
 
 export function claudeApprovalItem(prompt: ClaudePendingPrompt): AgentJournalApprovalItem {
   const planSubject = isPlanApprovalSubject(prompt.subject) ? prompt.subject : null
-  const detail = truncateToolDetail(planSubject?.text ?? formatToolInput(prompt.input))
-  // FORK(prompt-whole-command) begin: the call, and the cut of `detail`
+  // FORK(prompt-whole-command) begin: the call, and the cut of the plain detail
+  // was: const detail =
+  // was:   (planSubject ? null : claudeEditApprovalDetail(prompt.toolName, prompt.input)) ??
+  // was:   truncateToolDetail(planSubject?.text ?? formatToolInput(prompt.input))
+  const editDetail = planSubject ? null : claudeEditApprovalDetail(prompt.toolName, prompt.input)
+  const plainDetail =
+    editDetail === null ? (planSubject?.text ?? formatToolInput(prompt.input)) : ''
+  const detail = editDetail ?? truncateToolDetail(plainDetail)
+  const detailCut = promptCharacterCut('detail', plainDetail, MAX_TOOL_DETAIL_LENGTH)
   // was: return boundJournalPromptBody({
-  const detailCut = promptCharacterCut(
-    'detail',
-    planSubject?.text ?? formatToolInput(prompt.input),
-    MAX_TOOL_DETAIL_LENGTH
-  )
   return boundJournalPromptBody({
     toolCall: { id: prompt.toolUseId, inputJson: promptInputJson(prompt.input) },
     ...(detailCut ? { cuts: [detailCut] } : {}),

@@ -1,3 +1,4 @@
+import type { TerminalRecordsPart } from '../../runtime/terminal/records/terminal-records-part'
 import type { PluginHookName } from '../../../shared/plugins/contributions/plugin-hook-contribution'
 import {
   isInvalidDiscoveredPlugin,
@@ -21,7 +22,7 @@ import { pluginLaunchHookRefusesOnError } from './plugin-hook-on-error'
 // FORK(desk-hooks) end
 
 /** The event path's context (enabled, approved, not being removed; worker start; logs). */
-export type PluginHookHostContext = Pick<
+type PluginHookHostContext = Pick<
   PluginEventDeliveryContext,
   'plugins' | 'isRuntimeApproved' | 'ensureWorker' | 'logWarning'
   // FORK(desk-hooks) begin: a launch hook may fail closed
@@ -33,7 +34,7 @@ export type PluginHookHostContext = Pick<
 
 /** Plugins Orca waits on for `event`: installed ones by key (stable on every platform), then
  *  development folders in the order they were added. */
-export function pluginHookParticipants(
+function pluginHookParticipants(
   event: PluginHookName,
   context: Pick<PluginHookHostContext, 'plugins' | 'isRuntimeApproved'>
 ): ValidDiscoveredPlugin[] {
@@ -123,10 +124,10 @@ export function createPluginHookRunner(context: PluginHookHostContext): PluginHo
 /** Points Orca's hook sites at this service's plugins, through the same path events take. */
 export function installPluginHookRunner(
   service: Pick<PluginService, 'eventDelivery' | 'options'>,
-  runtime?: { getTerminalHandleForPaneKey(paneKey: string): string | null }
+  records?: Pick<TerminalRecordsPart, 'getTerminalHandleForPaneKey'>
 ): void {
   setAgentToolHookTerminalResolver(
-    runtime ? (paneKey) => runtime.getTerminalHandleForPaneKey(paneKey) : null
+    records ? (paneKey) => records.getTerminalHandleForPaneKey(paneKey) : null
   )
   const context = {
     ...service.eventDelivery,

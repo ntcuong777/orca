@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import type { ProjectGroup } from '../../../shared/project/groups/project-group-types'
-import { BotController } from '../../bots/bot-controller'
-import { localBotHomeFilesystem } from '../../bots/bot-home'
+import { BotController } from '../../bots/core/bot-controller'
+import { localBotHomeFilesystem } from '../../bots/workspaces/bot-home'
 import type { RootOwnedPathHost } from '../../filesystem/root-owned-path'
 import type { RuntimeStore } from '../../runtime/construction/runtime-store-contract'
 import { makeComputerListedBots } from './computer-listed-bots'
@@ -36,6 +36,8 @@ function botsService(): BotController {
   const store = {
     getSettings: () => ({ botsEnabled }),
     getBots: () => saved,
+    getBotsIncludingPending: () => saved,
+    flushPendingOrThrowAsync: async () => {},
     saveBot: (bot: Bot) => {
       saved = [...saved.filter((entry) => entry.id !== bot.id), bot]
     },
@@ -65,6 +67,7 @@ function botsService(): BotController {
     deleteBotAutomations: async () => {},
     botsRoot: () => botsRoot,
     slackIconsRoot: () => join(root, 'icons'),
+    shareRolesFile: () => join(root, 'bot-share-roles.json'),
     filesystem: localBotHomeFilesystem
   })
 }

@@ -15,11 +15,11 @@ import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
 import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import { editorModelRegistry } from '@/lib/editor/monaco/editor-model-registry'
-import { editorTabModelUri } from '@/components/editor/save/queue/editor-code-view-tab'
+import { editorTabModelUri } from '@/lib/editor/monaco/editor-code-view-tab'
 import { forEachVisibleInternalPane } from '@/lib/pane-manager/pane-manager-registry'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import { requestNativeChatMessageReveal } from '@/components/native-chat/composer/reply/native-chat-reply-context'
-import { resolveWorkspace } from './plugin-view-host-actions'
+import { resolvePluginHostWorkspace } from './plugin-view-host-workspace'
 
 /** A plugin worker's `chat.reveal` and `context.readLookingAt`, answered by this window. */
 
@@ -31,17 +31,18 @@ export async function revealChat(
   request: Extract<PluginViewRequest, { kind: 'reveal-chat' }>
 ): Promise<PluginViewReply> {
   const { requestId, worktreeId, chatSessionId, messageId } = request
-  const workspace = resolveWorkspace(worktreeId)
-  if (!workspace) {
+  const workspace = resolvePluginHostWorkspace(worktreeId, request.wslHosts)
+  if ('code' in workspace) {
     return {
       requestId,
       ok: false,
-      code: 'workspace_not_found',
-      message: `This window does not list ${worktreeId}.`
+      code: workspace.code,
+      message: workspace.message
     }
   }
   const opened = await activateAiVaultStructuredSession({
-    structuredSession: { sessionId: chatSessionId, workspaceId: workspace.id }
+    structuredSession: { sessionId: chatSessionId, workspaceId: workspace.id },
+    executionHostId: workspace.hostId
   })
   if (!opened) {
     return {
@@ -111,7 +112,8 @@ function lookingAtNow(state: AppState): PluginWindowLookingAt | null {
           }
         : base
     }
-    default:
+    case 'browser':
+    case 'simulator':
       return base
   }
 }

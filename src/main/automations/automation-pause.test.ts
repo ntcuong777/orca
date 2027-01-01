@@ -110,6 +110,7 @@ describe('automations paused by a plugin', () => {
       takingAutomation(
         {
           listAutomations: () => listed as never,
+          listAutomationRuns: () => [],
           getSettings: () => ({ automationsPausedBy })
         },
         automation.id,

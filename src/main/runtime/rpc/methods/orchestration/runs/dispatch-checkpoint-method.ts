@@ -19,6 +19,7 @@ export const ORCHESTRATION_DISPATCH_CHECKPOINT_METHOD = defineOrchestrationMetho
   name: 'orchestration.dispatchCheckpoint',
   permission: 'workspace',
   share: 'not-shared',
+  callers: { phone: 'refused', teammate: 'refused' },
   params: DispatchCheckpointParams,
   access: {
     kind: 'localOnly',

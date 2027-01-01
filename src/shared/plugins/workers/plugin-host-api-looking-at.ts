@@ -1,3 +1,4 @@
+import type { PluginViewWslHost } from '../view/plugin-view-protocol'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import {
@@ -62,7 +63,13 @@ const chatRevealResult = lazyZodSchema(() => z.object({ opened: z.literal(true) 
 
 /** What Orca's window is asked, on the channel `editor.open` uses. */
 export type PluginChatViewRequestBody =
-  | { kind: 'reveal-chat'; worktreeId: string; chatSessionId: string; messageId?: string }
+  | {
+      kind: 'reveal-chat'
+      worktreeId: string
+      chatSessionId: string
+      messageId?: string
+      wslHosts: readonly PluginViewWslHost[] | null
+    }
   | { kind: 'read-looking-at' }
 
 export const PLUGIN_LOOKING_AT_API = {

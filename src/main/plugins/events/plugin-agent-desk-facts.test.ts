@@ -6,7 +6,7 @@ import {
   structuredPluginChatFacts,
   withPluginUsageLimit
 } from '../../../shared/plugins/events/plugin-chat-facts'
-import type { EnrichedAgentHookEventPayload } from '../../agent-hooks/server/server-types'
+import type { EnrichedAgentHookEventPayload } from '../../agent-hooks/server/rows/status-row-types'
 import { withDeskAgentFacts } from './plugin-agent-desk-facts'
 
 const NOW = Date.parse('2026-12-24T10:00:00Z')

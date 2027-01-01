@@ -4,6 +4,7 @@ import {
 } from '#shared/agent-session/identity/orca-session-address'
 import { agentSessionLeaseAdmitsWriter } from '#shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { isHostShuttingDown } from '../../../../host/host-shutdown-state'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
 import {
   type OrchestrationSessionParty,
@@ -85,8 +86,9 @@ export function liveCheckpointSession(
   const coldWorker =
     !worker &&
     (isRecordedStructuredWorkerSession(root, db) ||
-      db.getWorkerTerminalResourceByProcessIncarnation(structuredWorkerProcessIncarnation(root)) !==
-        undefined)
+      db.workerTerminals.getWorkerTerminalResourceByProcessIncarnation(
+        structuredWorkerProcessIncarnation(root)
+      ) !== undefined)
   const party = sessionPartyFromWorkerIdentity(root, worker, coldWorker)
   if (!party || (worker && worker.hostScope.kind !== 'local')) {
     throw new OrchestrationError('forbidden', CHECKPOINT_UNAVAILABLE)
@@ -103,6 +105,8 @@ export function dispatchCheckpointDatabase(
   runtime: OrcaRuntimeService,
   transport: RpcDispatchStreamingOptions
 ) {
+  const { orchestration } = runtime.parts
+  const { orchestrationDatabase } = orchestration
   if (
     process.env.ORCA_LOCAL_CHECKPOINT_READ !== '1' ||
     transport.caller?.kind !== 'local-cli' ||
@@ -112,11 +116,13 @@ export function dispatchCheckpointDatabase(
     transport.pairedDeviceId !== undefined ||
     transport.pairedDeviceParentId !== undefined ||
     transport.authenticatedCallerFingerprint !== undefined ||
-    !runtime.orchestrationServicesRunning
+    !orchestrationDatabase.servicesStarted ||
+    orchestrationDatabase.closedForQuit ||
+    isHostShuttingDown()
   ) {
     throw new OrchestrationError('forbidden', CHECKPOINT_UNAVAILABLE)
   }
-  const db = runtime.openedOrchestrationDb()
+  const db = orchestration.openedDb
   if (!db || db.isClosed) {
     throw new OrchestrationError('forbidden', CHECKPOINT_UNAVAILABLE)
   }

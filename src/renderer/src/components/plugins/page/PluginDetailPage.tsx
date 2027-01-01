@@ -1,7 +1,7 @@
 import { SettingsBackButton } from '@/components/settings/navigation/SettingsBackButton'
-import { pluginDisplayText } from '../../../../../shared/plugins/plugin-display-text'
+import { pluginDisplayText } from '#shared/plugins/plugin-display-text'
 // FORK(trusted-plugin) begin: import
-import { isSetupTrustedInstall } from '../../../../../shared/plugins/installation/plugin-setup-trusted'
+import { isSetupTrustedInstall } from '#shared/plugins/installation/plugin-setup-trusted'
 // FORK(trusted-plugin) end
 import { Fragment, useEffect, useMemo, useRef } from 'react'
 import { BadgeCheck } from 'lucide-react'
@@ -27,7 +27,7 @@ import { installedPluginControls, type InstalledRowHandlers } from '../list/Plug
 import { PluginChips } from '../list/PluginChips'
 import type { PluginPagePreview } from '../state/use-plugin-catalog'
 import type { PluginLogsState } from '../state/use-plugin-logs'
-import { pluginPublisherNotice } from '../presentation/plugin-publisher-trust'
+import { pluginPublisherNotice } from '@/store/plugins/installation/plugin-publisher-trust'
 import { PluginNotOfficialWarning } from '../review/PluginNotOfficialWarning'
 import {
   pluginAuthor,
@@ -250,7 +250,7 @@ export function PluginDetailPage({
         </div>
         {/* Why one slot: Install, Install & enable, Enable and the installed switch all sit here,
             so a state change never moves the page. */}
-        <div className="flex min-h-9 items-center gap-2">
+        <div className="flex min-h-9 flex-wrap items-center gap-2">
           {action.header}
           {controls && controls.kind !== 'review' ? (
             <>

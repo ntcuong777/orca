@@ -3,13 +3,13 @@
 import { realpath } from 'node:fs/promises'
 // FORK(trusted-plugin) end
 import { isAbsolute, relative, resolve, sep } from 'node:path'
-import { isQualifiedPluginKey } from '../../../shared/plugins/manifest/plugin-manifest'
-import { removePluginLock } from '../../../shared/plugins/installation/plugin-install-lockfile'
+import { isQualifiedPluginKey } from '#shared/plugins/manifest/plugin-manifest'
+import { removePluginLock } from '#shared/plugins/installation/plugin-install-lockfile'
 // FORK(trusted-plugin) begin: import
 import {
   isSetupTrustedInstall,
   recordedPluginInstall
-} from '../../../shared/plugins/installation/plugin-setup-trusted'
+} from '#shared/plugins/installation/plugin-setup-trusted'
 // FORK(trusted-plugin) end
 import { readPluginLockfile, writePluginLockfile } from './plugin-install-lockfile-store'
 import { serializePluginMutation } from './plugin-mutation-queue'

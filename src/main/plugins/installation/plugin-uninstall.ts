@@ -1,4 +1,4 @@
-import type { PluginLockfile } from '../../../shared/plugins/installation/plugin-install-lockfile'
+import type { PluginLockfile } from '#shared/plugins/installation/plugin-install-lockfile'
 import type { Store } from '../../persistence/loading-store/store'
 import { isBundledPluginKey } from '../bootstrap/plugin-bundled-bootstrap'
 // FORK(trusted-plugin) begin: import

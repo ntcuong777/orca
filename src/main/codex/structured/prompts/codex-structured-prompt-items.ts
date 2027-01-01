@@ -3,8 +3,8 @@ import type {
   AgentJournalPromptIntent,
   AgentJournalPromptOption,
   AgentJournalQuestionItem
-} from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import type { AgentJournalItemIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
+} from '#shared/agent-session/journal/agent-session-journal-types'
+import type { AgentJournalItemIdentity } from '#shared/agent-session/journal/agent-session-journal-identity'
 import { boundInlineText } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
 // FORK(prompt-whole-command) begin: what the added prompt fields need
 // was: import { boundJournalPromptText } from '.../journal-prompt-body-bounds'
@@ -26,7 +26,7 @@ import {
   CODEX_USER_INPUT_METHOD,
   type CodexPendingPrompt
 } from './codex-prompt-registry'
-import { agentJournalItemKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
+import { agentJournalItemKey } from '#shared/agent-session/journal/agent-session-journal-item-key'
 import {
   codexJournalPromptIdPart,
   encodeCodexJournalQuestionOptionId
@@ -62,6 +62,9 @@ function codexApprovalOption(
   }
 }
 
+/** Codex names no tool, so this is what tells that the detail is a command. */
+export const CODEX_COMMAND_TITLE = 'Run a command?'
+
 const PENDING = {
   state: 'pending',
   selectedOptionId: null,
@@ -91,7 +94,7 @@ function boundPromptOptionText(value: string): string {
 }
 
 /** Older providers omit availableDecisions; fall back to all supported decisions. */
-export function codexApprovalOptions(
+function codexApprovalOptions(
   params: unknown,
   allowSessionRelay = true
 ): AgentJournalPromptOption[] {
@@ -150,17 +153,19 @@ function codexUnboundedApprovalItem(input: {
       resolution: { ...PENDING }
     }
   }
+  const command = commandText(params)
   // FORK(prompt-whole-command) begin: the reason has its own field
   const reason = readString(params, 'reason')
   // FORK(prompt-whole-command) end
   return {
     kind: 'approval',
     title:
-      input.method === CODEX_COMMAND_APPROVAL_METHOD ? 'Run a command?' : 'Approve this action?',
+      input.method === CODEX_COMMAND_APPROVAL_METHOD ? CODEX_COMMAND_TITLE : 'Approve this action?',
     // FORK(prompt-whole-command) begin: the reason has its own field; bounded by the caller
-    // was: detail: boundNullablePromptText(approvalDetail(params) ?? input.detail),
+    // was: detail: boundNullablePromptText(command ?? otherDetail(params) ?? input.detail),
     ...(reason ? { decisionReason: reason } : {}),
-    detail: approvalDetail(params) ?? input.detail,
+    ...(command === null && reason ? { withoutCommand: true } : {}),
+    detail: command ?? otherDetail(params) ?? input.detail,
     // FORK(prompt-whole-command) end
     options: codexApprovalOptions(input.params),
     resolution: { ...PENDING }
@@ -188,22 +193,27 @@ function codexMcpToolApprovalItem(params: Record<string, unknown>): AgentJournal
   }
 }
 
-function approvalDetail(params: Record<string, unknown>): string | null {
-  const command = params.command
+function commandText({ command }: Record<string, unknown>): string | null {
   if (typeof command === 'string' && command.length > 0) {
     return command
   }
-  if (Array.isArray(command) && command.every((part) => typeof part === 'string')) {
-    return command.join(' ')
-  }
-  // FORK(prompt-whole-command) begin: a reason is never shown as the command
-  // was: `reason` was returned here, ahead of `grantRoot` and `changes`
+  return Array.isArray(command) && command.every((part) => typeof part === 'string')
+    ? command.join(' ')
+    : null
+}
+
+function otherDetail(params: Record<string, unknown>): string | null {
+  // FORK(prompt-whole-command) begin: the reason is shown separately
+  // was: const reason = readString(params, 'reason')
+  // was: if (reason) {
+  // was:   return reason
+  // was: }
   // FORK(prompt-whole-command) end
   const detail = params.grantRoot ?? params.changes
   return detail === undefined ? null : JSON.stringify(detail)
 }
 
-export type CodexQuestionItem = {
+type CodexQuestionItem = {
   questionId: string
   identity: AgentJournalItemIdentity
   body: AgentJournalQuestionItem

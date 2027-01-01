@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
 import { usePluginCommands } from '@/store/plugins/catalog/plugin-contribution-catalog'
-import type { NativeChatReplySource } from '../../composer/reply/native-chat-reply-context'
+import type { NativeChatReplySource } from '@/store/native-chat/replies/native-chat-reply-target'
 
 /** A plugin command with this id start is offered on a chat message: a naming rule, so that no
  *  manifest field is new. Run elsewhere, such a command gets no args. */

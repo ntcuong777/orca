@@ -1,4 +1,4 @@
-import { boundInlineText } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-payload-bounds'
+import { fileChangeApprovalDetail } from '../../../native-chat/agent-session-journal/item-lifecycle/journal-file-change-approval-detail'
 import { MAX_CODEX_DETAIL_BYTES } from '../journal/codex-structured-journal-limits'
 import {
   readCodexItemStreamRecord,
@@ -32,20 +32,14 @@ export function codexFileChangeApprovalDetail(changes: unknown): string | null {
       }
     ]
   })
-  if (files.length === 0) {
-    return null
-  }
-  // List every file before diff content so a large first diff cannot hide later paths.
-  const summary = files.map((file) => file.label).join('\n')
-  const patches = files
-    .filter((file) => file.diff.length > 0)
-    .map((file) => (files.length === 1 ? file.diff : `${file.path}\n${file.diff}`))
-  // FORK(prompt-whole-command) begin: first, so that the bound below keeps it
-  // was: return boundInlineText([summary, ...patches].join('\n\n'), {
+  // FORK(prompt-whole-command) begin: put the omitted-entry count before the bounded preview
+  // was: return fileChangeApprovalDetail(files, { inlineHeadBytes: MAX_CODEX_DETAIL_BYTES })
   const note = codexDroppedChangesNote({ listed: files.length, total: changes.length })
-  const parts = [...(note ? [note] : []), summary, ...patches]
-  return boundInlineText(parts.join('\n\n'), {
-    // FORK(prompt-whole-command) end
-    inlineHeadBytes: MAX_CODEX_DETAIL_BYTES
-  }).text
+  const labeled = note
+    ? files.map((file, index) =>
+        index === 0 ? { ...file, label: `${note}\n\n${file.label}` } : file
+      )
+    : files
+  return fileChangeApprovalDetail(labeled, { inlineHeadBytes: MAX_CODEX_DETAIL_BYTES })
+  // FORK(prompt-whole-command) end
 }

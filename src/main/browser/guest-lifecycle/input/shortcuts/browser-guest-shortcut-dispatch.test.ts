@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { resolveWindowShortcutAction } from '#shared/keybindings/window-shortcut-policy'
 import { forwardGuestShortcutInput } from './browser-guest-shortcut-dispatch'
 import { setPluginChordSource } from '../../../../plugins/commands/plugin-chord-claims'
 
@@ -114,6 +115,15 @@ describe('standalone plugin chords in guest input', () => {
         sent = channel === 'ui:browserPageTabShortcut'
       }
     }
+    const input = {
+      ...makeModLInput(),
+      alt,
+      key: alt ? 'j' : 'F10',
+      code: alt ? 'KeyJ' : 'F10',
+      shift: !alt,
+      isComposing: composing,
+      isAutoRepeat: repeat
+    }
     forwardGuestShortcutInput(
       {
         browserTabId: 'guest-1',
@@ -129,15 +139,9 @@ describe('standalone plugin chords in guest input', () => {
           prevented = true
         }
       } as unknown as Electron.Event,
-      {
-        ...makeModLInput(),
-        alt,
-        key: alt ? 'j' : 'F10',
-        code: alt ? 'KeyJ' : 'F10',
-        shift: !alt,
-        isComposing: composing,
-        isAutoRepeat: repeat
-      }
+      input,
+      resolveWindowShortcutAction(input, process.platform, undefined),
+      undefined
     )
     expect([prevented, sent]).toEqual(expected)
   })
@@ -196,13 +200,14 @@ describe('standalone plugin function chords in a browser', () => {
     let prevented = false
     const events: string[] = []
     const renderer = { send: (channel: string) => events.push(channel) }
+    const shortcutInput = { ...makeModLInput(), key: 'F10', code: 'F10', shift: true, ...keyInput }
+    const keybindings = reserved ? { [reserved]: ['Mod+Shift+F10'] } : undefined
     forwardGuestShortcutInput(
       {
         browserTabId: 'browser-1',
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only send() is used.
         resolveRenderer: () => renderer as unknown as Electron.WebContents,
         isLocalRenderer: () => local,
-        getKeybindings: () => (reserved ? { [reserved]: ['Mod+Shift+F10'] } : undefined),
         forwardBrowserPageZoom: () => {}
       },
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only preventDefault() is used.
@@ -211,7 +216,9 @@ describe('standalone plugin function chords in a browser', () => {
           prevented = true
         }
       } as unknown as Electron.Event,
-      { ...makeModLInput(), key: 'F10', code: 'F10', shift: true, ...keyInput }
+      shortcutInput,
+      resolveWindowShortcutAction(shortcutInput, process.platform, keybindings),
+      keybindings
     )
     expect([prevented, events]).toEqual(expected)
   })
